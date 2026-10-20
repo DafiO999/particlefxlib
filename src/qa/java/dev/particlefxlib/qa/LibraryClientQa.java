@@ -1,0 +1,149 @@
+package dev.particlefxlib.qa;
+
+import com.mojang.logging.LogUtils;
+import dev.particlefxlib.ParticleFXLib;
+import dev.particlefxlib.api.animation.OrbEffects;
+import dev.particlefxlib.api.client.OrbAnimationEngine;
+import dev.particlefxlib.api.client.Particles;
+import dev.particlefxlib.api.client.SoftOrbParticle;
+import dev.particlefxlib.api.client.SoftSpellPaths;
+import dev.particlefxlib.api.style.OrbStyle;
+import dev.particlefxlib.api.style.TrailStyle;
+import java.util.UUID;
+import net.minecraft.client.*;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
+import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+
+/** Opt-in standalone smoke test and material gallery, excluded from published artifacts. */
+@EventBusSubscriber(modid = ParticleFXLib.ID, value = Dist.CLIENT)
+public final class LibraryClientQa {
+    private static boolean booted, created, started;
+    private static volatile boolean ready;
+    private static int tick;
+
+    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+        if (!Boolean.getBoolean("particlefxlib.qa")) return;
+        var mc = Minecraft.getInstance();
+        mc.options.pauseOnLostFocus = false;
+        if (mc.screen instanceof AccessibilityOnboardingScreen screen) {
+            screen.children().stream().filter(widget -> widget instanceof Button button
+                && button.getMessage().getString().equals(Component.translatable("gui.continue").getString()))
+                .map(widget -> (Button) widget).findFirst().orElseThrow().onPress();
+        }
+        if (!booted && mc.screen instanceof TitleScreen) {
+            booted = true;
+            CreateWorldScreen.openFresh(mc, mc.screen);
+        }
+        if (!created && mc.screen instanceof CreateWorldScreen screen) {
+            created = true;
+            screen.getUiState().setName("ParticleFXLib QA");
+            screen.getUiState().setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE);
+            screen.getUiState().setAllowCommands(true);
+            screen.children().stream().filter(widget -> widget instanceof Button button
+                && button.getMessage().getString().equals(Component.translatable("selectWorld.create").getString()))
+                .map(widget -> (Button) widget).findFirst().orElseThrow().onPress();
+        }
+        if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
+        if (!started) {
+            started = true;
+            mc.getSingleplayerServer().execute(() -> {
+                var player = mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst();
+                var level = player.serverLevel();
+                level.setDayTime(12500);
+                level.setWeatherParameters(6000, 0, false, false);
+                for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) {
+                    level.setBlockAndUpdate(new BlockPos(x, 120, z), Blocks.STONE_BRICKS.defaultBlockState());
+                    for (int y = 121; y < 130; y++) level.setBlockAndUpdate(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState());
+                }
+                player.setGameMode(GameType.CREATIVE);
+                player.teleportTo(.5, 121, 7.5);
+                ready = true;
+            });
+        }
+        if (!ready || mc.screen != null || mc.player.distanceToSqr(.5, 121, 7.5) > .25) return;
+        int frame = ++tick;
+        mc.player.setYRot(180);
+        mc.player.setXRot(0);
+        if (frame == 1) {
+            mc.options.hideGui = true;
+            mc.options.bobView().set(false);
+            mc.options.fov().set(70);
+            mc.options.graphicsMode().set(GraphicsStatus.FANCY);
+            mc.options.particles().set(ParticleStatus.ALL);
+            mc.options.cloudStatus().set(CloudStatus.FANCY);
+            mc.options.renderDistance().set(4);
+            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 720);
+        }
+        if (frame == 10) {
+            OrbStyle[] styles = {OrbStyle.DEFAULT, OrbStyle.GLOW, OrbStyle.RING, OrbStyle.SPARK};
+            TrailStyle[] trails = {TrailStyle.DEFAULT, TrailStyle.WISP, TrailStyle.NONE, TrailStyle.RIBBON};
+            int[] colors = {0xFFCC77, 0x77DDFF, 0xBB99FF, 0xFF99BB};
+            for (int i = 0; i < styles.length; i++) {
+                double x = -2.5 + i * 2;
+                require(Particles.orb(styles[i]).size(.45f).color(colors[i]).life(110)
+                    .spawn(new Vec3(x, 124.1, .5)) != null, "Material spawn failed");
+                mc.particleEngine.add(new CurvedOrb(mc, x, colors[i], styles[i].withTrail(trails[i])));
+            }
+        }
+        if (frame == 25) require(OrbAnimationEngine.play(OrbEffects.vortex(0x85FFE6),
+            new Vec3(.5, 120.5, -1.5)), "Standalone preset rejected");
+        if (frame == 70) Screenshot.grab(mc.gameDirectory, "particle-library-gallery.png",
+            mc.getMainRenderTarget(), message -> {});
+        if (frame == 150) {
+            require(OrbAnimationEngine.qaStats()[0] == 0, "Preset failed to expire");
+            require(SoftSpellPaths.qaTrailDraws() > 0, "Configured wakes never rendered");
+            require(OrbAnimationEngine.play(OrbEffects.burst(0xFFAA77), new Vec3(.5, 123, 0)), "Burst rejected");
+        }
+        if (frame == 185) {
+            require(OrbAnimationEngine.qaStats()[0] == 0, "Burst failed to expire");
+            mc.options.particles().set(ParticleStatus.DECREASED);
+            require(Particles.orb(OrbStyle.SPARK).burst(new Vec3(.5, 123, 0), 13, .1) == 7, "Reduced density failed");
+            mc.options.particles().set(ParticleStatus.MINIMAL);
+            require(Particles.orb().spawn(new Vec3(.5, 123, 0)) == null, "Minimal admitted a particle");
+            mc.options.particles().set(ParticleStatus.ALL);
+            var id = UUID.randomUUID();
+            var point = new Vec3(.5, 123, 0);
+            var preset = OrbEffects.orbit(0xFFFFFF);
+            require(OrbAnimationEngine.play(preset, id, point, point, 1, mc.level.getGameTime()), "Scene rejected");
+            require(!OrbAnimationEngine.play(preset, id, point, point, 1, mc.level.getGameTime()), "Duplicate scene admitted");
+            require(OrbAnimationEngine.stop(id) && !OrbAnimationEngine.stop(id), "Cancellation failed");
+            require(OrbAnimationEngine.qaStats()[0] == 0 && OrbAnimationEngine.qaStats()[1] == 0, "Cancellation retained particles");
+            LogUtils.getLogger().info("PARTICLE LIBRARY QA PASS: standalone materials, custom trails, presets, expiry, Reduced/Minimal density and scene cancellation");
+            mc.stop();
+        }
+    }
+
+    private static final class CurvedOrb extends SoftOrbParticle {
+        private final double centerX;
+        CurvedOrb(Minecraft mc, double x, int color, OrbStyle style) {
+            super(mc.level, x + .5, 122.7, .5, 0, 0, 0, sprites());
+            centerX = x;
+            quadSize = .28f;
+            lifetime = 110;
+            style(style);
+            setColor((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f);
+        }
+        @Override public void tick() {
+            super.tick();
+            setPos(centerX + .5 * Math.cos(age * .17), 122.7 + .35 * Math.sin(age * .17), .5);
+        }
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new IllegalStateException("PARTICLE LIBRARY QA FAIL: " + message);
+    }
+    private LibraryClientQa() {}
+}

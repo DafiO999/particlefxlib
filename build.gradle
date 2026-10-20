@@ -1,0 +1,113 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+group = 'dev.particlefxlib'
+version = providers.gradleProperty('particlefxlib_version').getOrElse('0.1.1')
+base { archivesName = 'particlefxlib' }
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+
+// The native gallery is a development fixture and is excluded from normal JARs.
+def libraryQa = providers.gradleProperty('particleLibraryQa').getOrElse('false').toBoolean()
+if (libraryQa) sourceSets.main.java.srcDir 'src/qa/java'
+
+// Reusable examples ship as callable classes; only the capture fixture is development-only.
+def showcaseEnabled = providers.gradleProperty('particleShowcase').getOrElse('false').toBoolean()
+sourceSets {
+    main.java.srcDir 'examples/src/main/java'
+    showcase {
+        java.srcDirs = ['src/showcase/java']
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+neoForge {
+    version = project.neo_version
+    addModdingDependenciesTo sourceSets.showcase
+    mods {
+        particlefxlib {
+            sourceSet(sourceSets.main)
+            if (showcaseEnabled) sourceSet(sourceSets.showcase)
+        }
+    }
+    runs {
+        client {
+            client()
+            systemProperty 'particlefxlib.qa', libraryQa.toString()
+            systemProperty 'particlefxlib.showcase', showcaseEnabled.toString()
+            systemProperty 'particlefxlib.showcase.scene', providers.gradleProperty('particleShowcaseScene').getOrElse('all')
+        }
+        server { server(); programArgument '--nogui' }
+        serverSmoke {
+            server()
+            gameDirectory = file('run-server-smoke')
+            programArgument '--initSettings'
+        }
+        gameTestServer { type = 'gameTestServer' }
+    }
+}
+
+repositories { mavenCentral() }
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+tasks.named('test', Test) { useJUnitPlatform() }
+tasks.named('check') { dependsOn tasks.named('compileShowcaseJava') }
+tasks.named('jar', Jar) {
+    from('LICENSE')
+    from('examples') {
+        into 'examples'
+        include 'README.md', 'src/main/java/**/*.java'
+    }
+}
+tasks.named('sourcesJar', Jar) {
+    from('LICENSE')
+    from('examples') { into 'examples' }
+    from('src/showcase/java') { into 'examples/capture-fixture' }
+}
+tasks.register('examplesZip', Zip) {
+    archiveBaseName = 'particlefxlib-examples'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    from('examples')
+    from('src/showcase/java') { into 'capture-fixture' }
+    from('LICENSE')
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    def properties = [mod_version: project.version, minecraft_version_range: minecraft_version_range,
+        neo_version: neo_version, loader_version_range: loader_version_range]
+    inputs.properties properties
+    expand properties
+    from 'src/main/templates'
+    into layout.buildDirectory.dir('generated/sources/modMetadata')
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            artifactId = 'particlefxlib'
+            from components.java
+            pom {
+                name = 'ParticleFXLib'
+                description = 'Soft particles, configurable trails and deterministic orb effects for NeoForge 1.21.1.'
+                licenses {
+                    license { name = 'MIT License'; url = 'https://opensource.org/license/mit'; distribution = 'repo' }
+                }
+                developers { developer { id = 'BuildWithoutReason'; name = 'BuildWithoutReason' } }
+            }
+        }
+    }
+}
+
+apply from: 'gradle/curseforge-release.gradle'

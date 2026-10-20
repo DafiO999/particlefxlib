@@ -1,0 +1,108 @@
+import groovy.json.JsonOutput
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+import javax.imageio.ImageIO
+
+def verifyRelease = tasks.register('verifyRelease') {
+    group = 'verification'
+    description = 'Checks author, MIT license, two-sentence description, shared icon and release-only contents.'
+    dependsOn tasks.named('jar'), tasks.named('sourcesJar'), tasks.named('examplesZip')
+    doLast {
+        def icon = file('curseforge/icon.png')
+        def image = ImageIO.read(icon)
+        if (image == null || image.width != image.height || image.width < 400)
+            throw new GradleException('CurseForge icon must be an original square PNG of at least 400 pixels.')
+        def summary = file('curseforge/summary.txt').text.trim()
+        if (!summary.endsWith('.') || summary.count('.') != 1 || summary.contains('\n'))
+            throw new GradleException('CurseForge summary must be one sentence on one line.')
+        new ZipFile(tasks.named('jar', Jar).get().archiveFile.get().asFile).withCloseable { jar ->
+            def metadata = jar.getInputStream(jar.getEntry('META-INF/neoforge.mods.toml')).getText('UTF-8')
+            for (def required : ['modId="particlefxlib"', 'displayName="ParticleFXLib"',
+                'license="MIT"', 'authors="BuildWithoutReason"', 'logoFile="particlefxlib.png"'])
+                if (!metadata.contains(required)) throw new GradleException("Missing mod metadata: $required")
+            def description = (metadata =~ /(?s)description='''\s*(.*?)\s*'''/)
+            if (!description.find() || description.group(1).count('.') != 2)
+                throw new GradleException('The mod file description must contain two sentences.')
+            if (jar.getInputStream(jar.getEntry('particlefxlib.png')).bytes.toList() != icon.bytes.toList())
+                throw new GradleException('The mod and CurseForge logos must be exactly the same PNG.')
+            if (jar.getInputStream(jar.getEntry('LICENSE')).getText('UTF-8') != file('LICENSE').getText('UTF-8'))
+                throw new GradleException('Release JAR must contain the complete project MIT license.')
+            if (jar.entries().toList().any { it.name.endsWith('.class') &&
+                (it.name.contains('/qa/') || it.name.contains('/showcase/')) })
+                throw new GradleException('Do not ship QA or screenshot fixtures in the mod JAR.')
+            for (def example : ['ShowcaseEffects', 'AuroraHelix', 'StellarBloom']) {
+                if (jar.getEntry("dev/particlefxlib/examples/${example}.class") == null ||
+                    jar.getEntry("examples/src/main/java/dev/particlefxlib/examples/${example}.java") == null)
+                    throw new GradleException("Main JAR must include callable and readable example: $example")
+            }
+            if (jar.getEntry('examples/README.md') == null)
+                throw new GradleException('Main JAR must include the example usage guide.')
+        }
+        new ZipFile(tasks.named('sourcesJar', Jar).get().archiveFile.get().asFile).withCloseable { jar ->
+            if (jar.getEntry('examples/src/main/java/dev/particlefxlib/examples/ShowcaseEffects.java') == null ||
+                jar.getEntry('examples/src/main/java/dev/particlefxlib/examples/AuroraHelix.java') == null ||
+                jar.getEntry('examples/src/main/java/dev/particlefxlib/examples/StellarBloom.java') == null)
+                throw new GradleException('Source distribution must preserve the showcased animation examples.')
+        }
+    }
+}
+tasks.named('check') { dependsOn verifyRelease }
+
+// Compile a real consuming class against the binary JAR, with no library output or sources JAR.
+def compileJarConsumer = tasks.register('compileJarConsumerJava', JavaCompile) {
+    group = 'verification'
+    description = 'Proves a NeoForge developer can compile against the main JAR and its bundled examples.'
+    dependsOn tasks.named('jar')
+    source fileTree('src/jarConsumer/java') { include '**/*.java' }
+    classpath = sourceSets.main.compileClasspath + files(tasks.named('jar', Jar).flatMap { it.archiveFile })
+    destinationDirectory = layout.buildDirectory.dir('classes/java/jarConsumer')
+    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(21) }
+    doFirst {
+        if (classpath.files.any { it.name.endsWith('-sources.jar') || sourceSets.main.output.classesDirs.files.contains(it) })
+            throw new GradleException('JAR consumer check must not use library source artifacts or class directories.')
+    }
+}
+tasks.named('check') { dependsOn compileJarConsumer }
+
+def prepare = tasks.register('prepareCurseForgeRelease', Copy) {
+    group = 'distribution'
+    description = 'Prepares the local CurseForge files and checksummed release manifest.'
+    dependsOn tasks.named('build'), tasks.named('examplesZip')
+    from tasks.named('jar')
+    from tasks.named('sourcesJar')
+    from tasks.named('examplesZip')
+    into 'curseforge/files'
+    inputs.files('curseforge/icon.png', 'curseforge/summary.txt', 'curseforge/description.md', 'curseforge/release-notes.md')
+    inputs.files(fileTree('curseforge/screenshots'))
+    doLast {
+        def screenshots = ['01-celestial-engine.png','02-aurora-helix.png','03-stellar-bloom.png']
+        for (def name : screenshots)
+            if (!file("curseforge/screenshots/$name").isFile()) throw new GradleException("Missing native screenshot: $name")
+        def assets = [file('curseforge/icon.png'), file('curseforge/summary.txt'), file('curseforge/description.md'),
+            file('curseforge/release-notes.md'), *screenshots.collect { file("curseforge/screenshots/$it") },
+            *fileTree('curseforge/files').files.sort { it.name }]
+        def manifest = [name:'ParticleFXLib', author:'BuildWithoutReason', license:'MIT',
+            version:project.version.toString(), minecraft:'1.21.1', neoForgeMinimum:project.neo_version,
+            java:21, published:false,
+            summary:file('curseforge/summary.txt').text.trim(),
+            screenshotSource:'Native Minecraft captures on isolated WSL2 Xvfb; no image editing or shader pack.',
+            files:assets.collect { asset ->
+                def entry = [path:file('curseforge').toPath().relativize(asset.toPath()).toString().replace('\\','/'), bytes:asset.length(),
+                    sha256:MessageDigest.getInstance('SHA-256').digest(asset.bytes).encodeHex().toString()]
+                if (asset.name.endsWith('.png')) {
+                    def png = ImageIO.read(asset);entry.width=png.width;entry.height=png.height
+                }
+                entry
+            }]
+        file('curseforge/release-manifest.json').text = JsonOutput.prettyPrint(JsonOutput.toJson(manifest))+'\n'
+    }
+}
+tasks.register('curseForgeReleaseZip', Zip) {
+    group = 'distribution'
+    description = 'Packages the locally prepared files, page copy, icon, gallery and license.'
+    dependsOn prepare
+    archiveBaseName = 'particlefxlib-curseforge'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    from('curseforge')
+    from('LICENSE')
+}

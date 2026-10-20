@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="MIT"
+
+[[mods]]
+modId="particlefxlib"
+version="${mod_version}"
+displayName="ParticleFXLib"
+authors="BuildWithoutReason"
+logoFile="particlefxlib.png"
+description='''
+ParticleFXLib gives mod developers soft glowing particles, flowing trails, and timed physical animations through a reusable API. Build colorful effects with configurable styles, deterministic motion, and depth-aware rendering that fits naturally into Minecraft.
+'''
+
+[[dependencies.particlefxlib]]
+modId="neoforge"
+type="required"
+versionRange="[${neo_version},)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.particlefxlib]]
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"

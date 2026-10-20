@@ -1,0 +1,23 @@
+{
+  "vertex": "particlefxlib:soft_orb",
+  "fragment": "particlefxlib:soft_orb",
+  "samplers": [{ "name": "Sampler0" }, { "name": "OpaqueDepth" },
+    { "name": "SceneColor0" }, { "name": "SceneDepth0" },
+    { "name": "SceneColor1" }, { "name": "SceneDepth1" },
+    { "name": "SceneColor2" }, { "name": "SceneDepth2" },
+    { "name": "SceneColor3" }, { "name": "SceneDepth3" },
+    { "name": "SceneColor4" }, { "name": "SceneDepth4" }],
+  "uniforms": [
+    { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
+    { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
+    { "name": "ColorModulator", "type": "float", "count": 4, "values": [1, 1, 1, 1] },
+    { "name": "GameTime", "type": "float", "count": 1, "values": [0] },
+    { "name": "OrbSpriteBounds", "type": "float", "count": 4, "values": [0,0,1,1] },
+    { "name": "FogStart", "type": "float", "count": 1, "values": [0] },
+    { "name": "FogEnd", "type": "float", "count": 1, "values": [1] },
+    { "name": "FogColor", "type": "float", "count": 4, "values": [0, 0, 0, 0] },
+    { "name": "FogShape", "type": "int", "count": 1, "values": [0] },
+    { "name": "SceneLayerCount", "type": "int", "count": 1, "values": [0] },
+    { "name": "ScreenSize", "type": "float", "count": 2, "values": [1, 1] }
+  ]
+}

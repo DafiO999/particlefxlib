@@ -1,0 +1,160 @@
+package dev.particlefxlib.showcase;
+
+import com.mojang.logging.LogUtils;
+import dev.particlefxlib.ParticleFXLib;
+import dev.particlefxlib.api.client.OrbAnimationEngine;
+import dev.particlefxlib.api.client.SoftOrbParticle;
+import dev.particlefxlib.api.client.SoftSpellPaths;
+import dev.particlefxlib.examples.AuroraHelix;
+import dev.particlefxlib.examples.ShowcaseEffects;
+import dev.particlefxlib.examples.StellarBloom;
+import java.util.List;
+import net.minecraft.client.*;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+
+/** Native screenshot fixture only. Builds an observatory and plays the reusable example sources. */
+@EventBusSubscriber(modid=ParticleFXLib.ID,value=Dist.CLIENT)
+public final class ShowcaseClient {
+    private static final Vec3 CENTER=new Vec3(.5,164.4,.5), CAMERA=new Vec3(.5,161,13.5);
+    private static boolean booted,created,started;
+    private static volatile boolean ready;
+    private static int tick,captures;
+    private static AuroraHelix aurora;
+    private static final List<String> SCENES=switch(System.getProperty("particlefxlib.showcase.scene","all")) {
+        case "all" -> List.of("celestial","aurora","bloom");
+        case "celestial" -> List.of("celestial");case "aurora" -> List.of("aurora");case "bloom" -> List.of("bloom");
+        default -> throw new IllegalArgumentException("Unknown particle showcase scene");
+    };
+
+    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+        if(!Boolean.getBoolean("particlefxlib.showcase"))return;
+        var mc=Minecraft.getInstance();mc.options.pauseOnLostFocus=false;
+        if(mc.screen instanceof AccessibilityOnboardingScreen screen)click(screen.children(),"gui.continue");
+        if(!booted && mc.screen instanceof TitleScreen) {
+            booted=true;mc.options.renderDistance().set(5);mc.options.simulationDistance().set(5);
+            CreateWorldScreen.openFresh(mc,mc.screen);
+        }
+        if(!created && mc.screen instanceof CreateWorldScreen screen) {
+            created=true;
+            screen.getUiState().setName("ParticleFXLib Release Showcase");
+            screen.getUiState().setSeed("437898123");
+            screen.getUiState().setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE);
+            screen.getUiState().setAllowCommands(true);screen.getUiState().setGenerateStructures(false);
+            click(screen.children(),"selectWorld.create");
+        }
+        if(mc.level==null || mc.player==null || mc.getSingleplayerServer()==null)return;
+        if(!started) {
+            started=true;
+            mc.getSingleplayerServer().execute(() -> {
+                var server=mc.getSingleplayerServer();var player=server.getPlayerList().getPlayers().getFirst();
+                var level=player.serverLevel();
+                level.setDayTime(17000);level.setWeatherParameters(6000,0,false,false);
+                level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false,server);
+                level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false,server);
+                observatory(level);player.setGameMode(GameType.CREATIVE);player.getInventory().clearContent();
+                player.teleportTo(CAMERA.x,CAMERA.y,CAMERA.z);player.containerMenu.broadcastChanges();ready=true;
+            });
+        }
+        if(!ready || mc.screen!=null || mc.player.distanceToSqr(CAMERA)>.25)return;
+        if(tick==0) {
+            mc.options.hideGui=true;mc.options.bobView().set(false);mc.options.fov().set(60);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);mc.options.particles().set(ParticleStatus.ALL);
+            mc.options.graphicsMode().set(GraphicsStatus.FANCY);mc.options.cloudStatus().set(CloudStatus.OFF);
+            mc.options.gamma().set(.65);mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().getWindow(),1280,720);
+            mc.levelRenderer.allChanged();
+        }
+        mc.player.lookAt(EntityAnchorArgument.Anchor.EYES,CENTER);
+        int sceneIndex=tick/220,frame=tick++%220;
+        if(sceneIndex>=SCENES.size()) {
+            require(captures==SCENES.size(),"A showcase capture is missing");
+            LogUtils.getLogger().info("PARTICLE SHOWCASE PASS: {} native scenes, public API examples, styles, continuous trails and finite lifecycle",captures);
+            mc.stop();return;
+        }
+        String scene=SCENES.get(sceneIndex);
+        if(frame==0)clear(mc);
+        if(frame==10)switch(scene) {
+            case "celestial" -> require(OrbAnimationEngine.play(ShowcaseEffects.CELESTIAL_ENGINE,CENTER),"Celestial engine rejected");
+            case "aurora" -> aurora=AuroraHelix.spawn(CENTER);
+            case "bloom" -> require(OrbAnimationEngine.play(ShowcaseEffects.STELLAR_BLOOM,CENTER),"Stellar bloom rejected");
+        }
+        if(scene.equals("bloom") && frame==75)require(StellarBloom.emit(CENTER)>=120,"Stellar emitter was culled");
+        int captureFrame=scene.equals("bloom") ? 95 : 75;
+        if(frame==captureFrame) {
+            int[] live={0};mc.particleEngine.iterateParticles(p -> {if(p instanceof SoftOrbParticle && p.isAlive())live[0]++;});
+            require(SoftOrbParticle.ready() && SoftSpellPaths.qaTrailDraws()>0 && live[0]>=70,"Scene failed to render native particles/trails: "+scene+" count="+live[0]);
+            String file=switch(scene) {case "celestial" -> "01-celestial-engine.png";case "aurora" -> "02-aurora-helix.png";default -> "03-stellar-bloom.png";};
+            Screenshot.grab(mc.gameDirectory,file,mc.getMainRenderTarget(),message ->
+                LogUtils.getLogger().info("PARTICLE SHOWCASE screenshot: {}",message.getString()));
+            captures++;LogUtils.getLogger().info("PARTICLE SHOWCASE CAPTURE {}: {} live native particles",scene,live[0]);
+        }
+        if(frame==219) {
+            require(OrbAnimationEngine.qaStats()[0]==0,"Timed example did not expire: "+scene);
+            require(aurora==null || aurora.liveParticles()==0,"Aurora did not expire");
+        }
+    }
+
+    private static void observatory(ServerLevel level) {
+        for(int x=-17;x<=17;x++)for(int z=-17;z<=17;z++) {
+            double radius=Math.hypot(x,z);if(radius>16)continue;
+            for(int y=161;y<=172;y++)put(level,x,y,z,Blocks.AIR);
+            put(level,x,158,z,Blocks.DEEPSLATE_BRICKS);
+            put(level,x,159,z,Blocks.POLISHED_DEEPSLATE);
+            Block floor=radius>15 ? Blocks.POLISHED_BLACKSTONE_BRICKS : Blocks.DEEPSLATE_TILES;
+            if(Math.abs(radius-6.6)<.38 || Math.abs(radius-12.6)<.32)floor=Blocks.WAXED_OXIDIZED_COPPER;
+            if(Math.abs(radius-10)<.35)floor=Blocks.POLISHED_BLACKSTONE;
+            if(radius<4.4) {floor=Blocks.WATER;put(level,x,159,z,(x*x+z*z)%7==0 ? Blocks.SEA_LANTERN : Blocks.PRISMARINE_BRICKS);}
+            if(radius>10.5 && radius<11.6 && (Math.abs(x)%4==0 || Math.abs(z)%4==0)) {
+                floor=Blocks.CYAN_STAINED_GLASS;put(level,x,159,z,Blocks.SEA_LANTERN);
+            }
+            if(radius>5 && radius<13 && (x==0 || z==0))floor=Blocks.CALCITE;
+            put(level,x,160,z,floor);
+        }
+        for(int side:new int[]{-1,1}) {
+            for(int y=161;y<=166;y++)put(level,side*7,y,-6,Blocks.DEEPSLATE_BRICKS);
+            put(level,side*7,167,-6,Blocks.AMETHYST_BLOCK);
+            put(level,side*7,168,-6,Blocks.SEA_LANTERN);
+            for(int z:new int[]{-1,7}) {
+                for(int y=161;y<=163;y++)put(level,side*11,y,z,Blocks.POLISHED_BASALT);
+                put(level,side*11,164,z,Blocks.AMETHYST_BLOCK);
+                put(level,side*11,165,z,Blocks.END_ROD);
+            }
+        }
+        for(int i=0;i<=64;i++) {
+            double angle=i*Math.PI/64;
+            int x=(int)Math.round(7*Math.cos(angle)),y=161+(int)Math.round(7*Math.sin(angle));
+            put(level,x,y,-6,Blocks.POLISHED_DEEPSLATE);
+            if(i%8==0)put(level,x,y,-7,Blocks.WAXED_OXIDIZED_COPPER);
+        }
+    }
+    private static void put(ServerLevel level,int x,int y,int z,Block block) {
+        level.setBlock(new BlockPos(x,y,z),block.defaultBlockState(),2);
+    }
+    private static void click(List<? extends net.minecraft.client.gui.components.events.GuiEventListener> children,String key) {
+        children.stream().filter(widget -> widget instanceof Button b && b.getMessage().getString().equals(Component.translatable(key).getString()))
+            .map(widget -> (Button)widget).findFirst().orElseThrow().onPress();
+    }
+    private static void clear(Minecraft mc) {
+        OrbAnimationEngine.stopAll();if(aurora!=null){aurora.close();aurora=null;}
+        mc.particleEngine.iterateParticles(p -> {if(p instanceof SoftOrbParticle)p.remove();});
+    }
+    private static void require(boolean value,String message) {if(!value)throw new IllegalStateException("PARTICLE SHOWCASE FAIL: "+message);}
+    private ShowcaseClient() {}
+}

@@ -1,0 +1,1 @@
+A particle effects library for glowing orbs, flowing trails, and spectacular animated effects.
