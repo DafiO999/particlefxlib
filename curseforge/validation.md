@@ -1,4 +1,35 @@
-# Release verification — 2026-10-19
+# ParticleFXLib 0.1.2 release verification — 2026-10-21
+
+- Main mod: `files/particlefxlib-0.1.2.jar`, Minecraft 1.21.1, NeoForge, Java 21.
+- The parent build and standalone library checks passed: **174 tests** across
+  both projects, with zero failures/errors. The binary-JAR consumer compiles,
+  and release checks exclude QA classes and frozen reference shaders.
+- Both project version properties use 0.1.2. The consuming Witchcraft mod now
+  requires `[0.1.2,0.2)` so it cannot load the new APIs against an older JAR.
+- Three fresh native captures use the existing observatory, original camera and
+  lighting. The scene contains only the effects and environment: no HUD, menus,
+  labels, shader pack, generated scenery or composited effects.
+- `04-colored-mist.png`: 50 native puffs demonstrate cyan cloud volume, flattened
+  violet fog and rising warm fumes, using the public cloud builder.
+- `05-sharpness-comparison.png`: 144 native particles show the same orbital
+  animation with Soft 0.5, Original 1 and Sharp 3, from left to right.
+- `06-sharpness-bloom.png`: 65 native particles mix soft mist, crisp sparks,
+  rings and beads with an animated sharpness profile.
+- All three final photos were displayed and inspected together once. Upload
+  copies are **848 x 477**, below the 850-pixel limit. Untouched **1280 x 720**
+  originals are included in `screenshots/originals/`.
+- The native capture fixture verified exact particle counts, complete expiry,
+  unchanged engine sharpness and UI-free captures, then exited successfully.
+  Its log is in the parent's `.minecraft-qa/particlefxlib-release-0.1.2-native.log`.
+- The managed capture client was closed. No Windows Minecraft window or host
+  input was used. The existing 840 x 160 banner remains below 2 MB.
+- The upload kit contains only the 0.1.2 main/source/example artifacts. Earlier
+  generated versions are excluded from the kit and current manifest.
+- `release-manifest.json` records version, upload metadata, SHA-256 hashes, sizes
+  and image dimensions. The update is prepared locally and has not been uploaded
+  by this workflow.
+
+## Earlier release verification — 2026-10-19
 
 ParticleFXLib identity: mod ID `particlefxlib`, API namespace `dev.particlefxlib.api`,
 artifact `particlefxlib-0.1.0.jar`. After renaming, the clean two-mod build, JAR-only

@@ -8,6 +8,8 @@ import dev.particlefxlib.api.client.SoftSpellPaths;
 import dev.particlefxlib.examples.AuroraHelix;
 import dev.particlefxlib.examples.ShowcaseEffects;
 import dev.particlefxlib.examples.StellarBloom;
+import dev.particlefxlib.examples.SharpnessBloom;
+import dev.particlefxlib.api.style.ParticleAppearance;
 import java.util.List;
 import net.minecraft.client.*;
 import net.minecraft.client.gui.components.Button;
@@ -32,14 +34,21 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 /** Native screenshot fixture only. Builds an observatory and plays the reusable example sources. */
 @EventBusSubscriber(modid=ParticleFXLib.ID,value=Dist.CLIENT)
 public final class ShowcaseClient {
+    private static final boolean BANNER=System.getProperty("particlefxlib.showcase.scene","").equals("banner");
     private static final Vec3 CENTER=new Vec3(.5,164.4,.5), CAMERA=new Vec3(.5,161,13.5);
     private static boolean booted,created,started;
     private static volatile boolean ready;
     private static int tick,captures;
     private static AuroraHelix aurora;
+    private static SharpnessBloom sharpnessBloom;
     private static final List<String> SCENES=switch(System.getProperty("particlefxlib.showcase.scene","all")) {
         case "all" -> List.of("celestial","aurora","bloom");
         case "celestial" -> List.of("celestial");case "aurora" -> List.of("aurora");case "bloom" -> List.of("bloom");
+        case "sharpness" -> List.of("sharpness");
+        case "banner" -> List.of("banner");
+        case "simple" -> List.of("simple");
+        case "release" -> List.of("release");
+        case "gallery", "gallery-captures" -> List.of("gallery");
         default -> throw new IllegalArgumentException("Unknown particle showcase scene");
     };
 
@@ -68,11 +77,13 @@ public final class ShowcaseClient {
                 level.setDayTime(17000);level.setWeatherParameters(6000,0,false,false);
                 level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false,server);
                 level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false,server);
-                observatory(level);player.setGameMode(GameType.CREATIVE);player.getInventory().clearContent();
+                observatory(level);
+                player.setGameMode(GameType.CREATIVE);player.getInventory().clearContent();
                 player.teleportTo(CAMERA.x,CAMERA.y,CAMERA.z);player.containerMenu.broadcastChanges();ready=true;
             });
         }
-        if(!ready || mc.screen!=null || mc.player.distanceToSqr(CAMERA)>.25)return;
+        if(!ready || mc.player.distanceToSqr(CAMERA)>.25)return;
+        if(mc.screen!=null && !(mc.screen instanceof dev.particlefxlib.examples.ShowcaseDebugMenu))return;
         if(tick==0) {
             mc.options.hideGui=true;mc.options.bobView().set(false);mc.options.fov().set(60);
             mc.options.setCameraType(CameraType.FIRST_PERSON);mc.options.particles().set(ParticleStatus.ALL);
@@ -82,6 +93,26 @@ public final class ShowcaseClient {
             mc.levelRenderer.allChanged();
         }
         mc.player.lookAt(EntityAnchorArgument.Anchor.EYES,CENTER);
+        if(SCENES.equals(List.of("release"))) {
+            ReleaseFeaturesCapture.tick(tick++-100,mc,CENTER);
+            return;
+        }
+        if(SCENES.equals(List.of("simple"))) {
+            SimpleParticlesClientQa.tick(tick++-100,mc,CENTER);
+            return;
+        }
+        if(BANNER) {
+            ShowcaseBannerCapture.tick(tick++-100,mc,CENTER);
+            return;
+        }
+        if(SCENES.equals(List.of("gallery"))) {
+            ShowcaseGalleryQa.tick(tick++-100,mc,CENTER);
+            return;
+        }
+        if(SCENES.equals(List.of("sharpness"))) {
+            sharpness(tick++-100,mc);
+            return;
+        }
         int sceneIndex=tick/220,frame=tick++%220;
         if(sceneIndex>=SCENES.size()) {
             require(captures==SCENES.size(),"A showcase capture is missing");
@@ -108,6 +139,42 @@ public final class ShowcaseClient {
         if(frame==219) {
             require(OrbAnimationEngine.qaStats()[0]==0,"Timed example did not expire: "+scene);
             require(aurora==null || aurora.liveParticles()==0,"Aurora did not expire");
+        }
+    }
+
+    private static void sharpness(int frame,Minecraft mc) {
+        if(frame<0)return; // Finish the observatory's terrain meshes before recording.
+        if(frame==0) {clear(mc);ParticleAppearance.setSharpness(1);}
+        if(frame==60) {
+            sharpnessBloom=SharpnessBloom.spawn(CENTER);
+            require(sharpnessBloom.liveParticles()==65,"Sharpness bloom did not submit all 65 particles");
+        }
+        if(frame>=50 && frame<210 && frame%2==0) {
+            String name=String.format(java.util.Locale.ROOT,"sharpness-bloom-%03d.png",(frame-50)/2);
+            Screenshot.grab(mc.gameDirectory,name,mc.getMainRenderTarget(),message -> {});
+        }
+        if(frame==125) {
+            int[] live={0};mc.particleEngine.iterateParticles(p -> {if(p instanceof SoftOrbParticle && p.isAlive())live[0]++;});
+            require(live[0]==65 && SoftSpellPaths.qaTrailDraws()>0,"Sharpness bloom did not render its particles/wakes");
+            Screenshot.grab(mc.gameDirectory,"04-sharpness-bloom.png",mc.getMainRenderTarget(),message -> {});
+            LogUtils.getLogger().info("SHARPNESS BLOOM CAPTURE: {} native particles, soft mist, 0.5–3.5 sweep and crisp sparks",live[0]);
+        }
+        if(frame==220) {
+            require(sharpnessBloom!=null && sharpnessBloom.liveParticles()==0,"Sharpness bloom did not expire");
+            mc.options.particles().set(ParticleStatus.DECREASED);
+            var reduced=SharpnessBloom.spawn(CENTER);
+            require(reduced.liveParticles()==33,"Reduced bloom density failed");reduced.close();
+            mc.options.particles().set(ParticleStatus.MINIMAL);
+            require(SharpnessBloom.spawn(CENTER).liveParticles()==0,"Minimal admitted the bloom");
+            mc.options.particles().set(ParticleStatus.ALL);
+            require(SharpnessBloom.spawn(mc.player.position().add(100,0,0)).liveParticles()==0,"Distant bloom admitted");
+        }
+        if(frame==240) {
+            for(int i=0;i<80;i++) require(new java.io.File(mc.gameDirectory,
+                String.format(java.util.Locale.ROOT,"screenshots/sharpness-bloom-%03d.png",i)).isFile(),"Missing GIF frame: "+i);
+            require(ParticleAppearance.sharpness()==1,"Example changed engine appearance");
+            LogUtils.getLogger().info("SHARPNESS BLOOM PASS: 80 native GIF frames at 10 fps, finite lifecycle, Reduced/Minimal and distance culling");
+            mc.stop();
         }
     }
 
@@ -153,6 +220,7 @@ public final class ShowcaseClient {
     }
     private static void clear(Minecraft mc) {
         OrbAnimationEngine.stopAll();if(aurora!=null){aurora.close();aurora=null;}
+        if(sharpnessBloom!=null){sharpnessBloom.close();sharpnessBloom=null;}
         mc.particleEngine.iterateParticles(p -> {if(p instanceof SoftOrbParticle)p.remove();});
     }
     private static void require(boolean value,String message) {if(!value)throw new IllegalStateException("PARTICLE SHOWCASE FAIL: "+message);}

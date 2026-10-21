@@ -3,10 +3,12 @@
 #moj_import <fog.glsl>
 #moj_import <particlefxlib:orb_flow.glsl>
 #moj_import <particlefxlib:orb_shapes.glsl>
+#moj_import <particlefxlib:orb_sharpness.glsl>
 
 uniform sampler2D Sampler0;
 uniform vec4 ColorModulator;
 uniform float GameTime;
+uniform float Sharpness;
 uniform vec4 OrbSpriteBounds;
 uniform float FogStart;
 uniform float FogEnd;
@@ -29,6 +31,8 @@ in vec2 texCoord0;
 in vec4 vertexColor;
 flat in vec2 flowStyle;
 flat in int orbShape;
+flat in float edgeSharpness;
+flat in vec4 mistState;
 out vec4 fragColor;
 
 vec4 frontColors[5];
@@ -51,7 +55,7 @@ void frontLayer(vec4 color, float depth) {
 void main() {
     vec4 color;
     if (orbShape > 0) {
-        color = orb_shape(texCoord0, vertexColor.rgb, orbShape);
+        color = orb_shape(texCoord0, vertexColor.rgb, orbShape, mistState);
     } else if (flowStyle.x >= 0.0) {
         float phase = flowStyle.x*6.2831853072;
         float time = GameTime*1507.9644737+phase;
@@ -71,7 +75,7 @@ void main() {
     float tint = 0.18 + 0.82 * (1.0 - smoothstep(0.55, 0.98, color.a));
     color.rgb *= mix(vec3(1.0), vertexColor.rgb, tint);
     }
-    color.a *= vertexColor.a;
+    color.a = orb_edge_alpha(color.a, edgeSharpness, Sharpness) * vertexColor.a;
     color *= ColorModulator;
     // Vanilla cuts off at 10% alpha, clipping the blur. Keep the sprite's faint outer pixels.
     if (color.a < 0.001) discard;

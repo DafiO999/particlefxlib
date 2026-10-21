@@ -1,0 +1,20 @@
+{
+  "key.categories.particlefxlib": "ParticleFXLib",
+  "key.particlefxlib.debug": "Open Particle Debug Menu",
+  "particlefxlib.debug.title": "ParticleFXLib Debug",
+  "particlefxlib.debug.animations": "Animations",
+  "particlefxlib.debug.simple": "Simple Particles",
+  "particlefxlib.debug.simple.rows": "Rows: Small cyan | Medium violet | Large gold",
+  "particlefxlib.debug.compare.help": "Soft 0.5, Original 1, Sharp 3, left to right.",
+  "particlefxlib.debug.order": "Left: Soft 0.5 | Center: Original 1 | Right: Sharp 3",
+  "particlefxlib.debug.compare": "Compare",
+  "particlefxlib.debug.soft": "Soft 0.5",
+  "particlefxlib.debug.normal": "Original 1",
+  "particlefxlib.debug.sharp": "Sharp 3",
+  "particlefxlib.debug.play": "Play",
+  "particlefxlib.debug.all": "Play All",
+  "particlefxlib.debug.stop": "Stop",
+  "particlefxlib.debug.unavailable": "Join a world before previewing animations.",
+  "particlefxlib.debug.minimal": "Set Particles to All or Decreased.",
+  "particlefxlib.debug.budget": "Wait for other effects to finish, then retry."
+}

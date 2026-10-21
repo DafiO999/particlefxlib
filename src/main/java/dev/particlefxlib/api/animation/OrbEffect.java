@@ -136,6 +136,15 @@ public record OrbEffect(OrbTimeline timeline, List<Layer> layers, Trail trail, L
         return new OrbEffect(timeline, recolored, tail, sounds);
     }
 
+    /** Copies the effect's appearance, preserving every motion, lifetime and sound setting. */
+    public OrbEffect withSharpness(float sharpness) {
+        var restyled = layers.stream()
+            .map(layer -> layer.toBuilder().style(layer.style().withSharpness(sharpness)).build()).toList();
+        var tail = trail == null ? null : new Trail(trail.source(), trail.cadence(), trail.count(),
+            trail.life(), trail.size(), trail.color(), trail.style().withSharpness(sharpness));
+        return new OrbEffect(timeline, restyled, tail, sounds);
+    }
+
     public static final class Builder {
         private final OrbTimeline timeline;
         private final List<Layer> layers = new ArrayList<>();

@@ -9,8 +9,10 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.particlefxlib.ParticleFXLib;
 import dev.particlefxlib.api.ParticleTypes;
 import dev.particlefxlib.api.animation.OrbTrail;
-import dev.particlefxlib.api.animation.OrbVector;
 import dev.particlefxlib.api.style.OrbStyle;
+import dev.particlefxlib.api.style.MistStyle;
+import dev.particlefxlib.api.style.ParticleAppearance;
+import dev.particlefxlib.internal.render.AppearanceData;
 import java.io.IOException;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -36,6 +38,8 @@ public class SoftOrbParticle extends TextureSheetParticle {
     private final int flowSeed;
     private OrbTrail trail = new OrbTrail();
     private OrbStyle style = OrbStyle.DEFAULT;
+    private MistStyle mistStyle = MistStyle.DEFAULT;
+    private int sharpnessCode;
     private boolean renderedTrail;
     private int renderedAge = -1;
     private float previousAlpha, nextAlpha, previousSize, nextSize;
@@ -52,6 +56,7 @@ public class SoftOrbParticle extends TextureSheetParticle {
             // this queue once after clouds instead of stamping depth through faint glows.
             if (!drawingLate) return null;
             RenderSystem.setShader(() -> shader);
+            shader.getUniform("Sharpness").set(ParticleAppearance.sharpness());
             RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_PARTICLES);
             RenderSystem.enableBlend(); RenderSystem.defaultBlendFunc(); RenderSystem.depthMask(false);
             return tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
@@ -61,8 +66,19 @@ public class SoftOrbParticle extends TextureSheetParticle {
 
     protected SoftOrbParticle(ClientLevel level, double x, double y, double z,
                             double dx, double dy, double dz, SpriteSet sprites) {
+        this(level,x,y,z,dx,dy,dz,sprites,null);
+    }
+
+    /** Stable material phase for synchronized examples and fair appearance comparisons. */
+    protected SoftOrbParticle(ClientLevel level, double x, double y, double z,
+                            double dx, double dy, double dz, SpriteSet sprites, int materialSeed) {
+        this(level,x,y,z,dx,dy,dz,sprites,Integer.valueOf(materialSeed));
+    }
+
+    private SoftOrbParticle(ClientLevel level, double x, double y, double z,
+                            double dx, double dy, double dz, SpriteSet sprites, Integer materialSeed) {
         super(level, x, y, z);
-        flowSeed = random.nextInt(4096);
+        flowSeed = materialSeed == null ? random.nextInt(4096) : Math.floorMod(materialSeed,4096);
         hasPhysics = false; friction = .96f;
         xd = dx; yd = dy; zd = dz;
         quadSize = .09f; lifetime = 20; alpha = 0;
@@ -87,10 +103,16 @@ public class SoftOrbParticle extends TextureSheetParticle {
     @Override public void tick() {
         super.tick();
         // Fade at the ends of the native lifetime.
-        float fade = Math.max(0f, Math.min(1f, Math.min(age / 2f, (lifetime - age) / 4f)));
-        alpha = fade * fade * (3 - 2 * fade);
+        if(style.shape() == OrbStyle.Shape.MIST)alpha=mistStyle.opacity(age / (double) lifetime);
+        else {
+            float fade = Math.max(0f, Math.min(1f, Math.min(age / 2f, (lifetime - age) / 4f)));
+            alpha = fade * fade * (3 - 2 * fade);
+        }
     }
     public SoftOrbParticle colliding() { hasPhysics = true; return this; }
+    /** Optional growth/fade profile; only affects mist materials. The immutable value is safe to share. */
+    public SoftOrbParticle mistStyle(MistStyle profile) {mistStyle=java.util.Objects.requireNonNull(profile,"profile");return this;}
+    public MistStyle mistStyle() {return mistStyle;}
 
     /** Changes appearance without replacing native motion or the particle's lifetime. */
     public SoftOrbParticle style(OrbStyle style) {
@@ -100,6 +122,7 @@ public class SoftOrbParticle extends TextureSheetParticle {
             renderedAge = -1;
         }
         this.style = style;
+        sharpnessCode = AppearanceData.sharpnessCode(style.sharpness());
         return this;
     }
 
@@ -116,7 +139,7 @@ public class SoftOrbParticle extends TextureSheetParticle {
         // Capture after native ticking, including subclasses that own their tick
         // method. History keeps advancing when rendering falls below 20 FPS.
         if (renderedAge != age) {
-            trail.update(age,new OrbVector(xo,yo,zo),new OrbVector(x,y,z));
+            trail.update(age,xo,yo,zo,x,y,z);
             previousAlpha = renderedAge < 0 ? 0 : nextAlpha;
             previousSize = renderedAge < 0 ? quadSize : nextSize;
             nextAlpha = alpha; nextSize = quadSize; renderedAge = age;
@@ -127,12 +150,18 @@ public class SoftOrbParticle extends TextureSheetParticle {
         float authoredAlpha = alpha, authoredSize = quadSize;
         alpha = net.minecraft.util.Mth.lerp(partialTick,previousAlpha,nextAlpha) * style.opacity();
         quadSize = net.minecraft.util.Mth.lerp(partialTick,previousSize,nextSize);
+        if (style.shape() == OrbStyle.Shape.MIST) {
+            quadSize *= mistStyle.scale((age - 1 + partialTick) / lifetime);
+        }
         double savedX=x,savedY=y,savedZ=z,savedXo=xo,savedYo=yo,savedZo=zo;
         try {
             var wake = style.trail();
-            float wakeAlpha=alpha*wake.opacity()*Math.clamp(quadSize/.28f,.35f,1)*trailStrength();
-            renderedTrail |= SoftSpellPaths.trail(vertices,camera.getPosition(),trail,partialTick,
-                quadSize*wake.width(),qaColor(),wakeAlpha,trailTicks(),wake.taper());
+            if(wake.enabled()) {
+                float wakeAlpha=alpha*wake.opacity()*Math.clamp(quadSize/.28f,.35f,1)*trailStrength();
+                renderedTrail |= SoftSpellPaths.trail(vertices,camera.getPosition(),trail,partialTick,
+                    quadSize*wake.width(),qaColor(),wakeAlpha,trailTicks(),wake.taper(),
+                    Math.clamp(style.sharpness()*wake.sharpness(),.25f,4f));
+            }
             var head=trail.sample(partialTick,0);
             x=xo=head.x();y=yo=head.y();z=zo=head.z();
             super.render(vertices,camera,partialTick);
@@ -153,7 +182,7 @@ public class SoftOrbParticle extends TextureSheetParticle {
     @Override public ParticleRenderType getRenderType() { return RENDER_TYPE; }
     @Override protected int getLightColor(float partialTick) {
         int amount = Math.round(Math.clamp((quadSize-.035f)/.16f,0,1)*255);
-        return (16384 + style.shape().code() * 256 + amount)<<16 | flowSeed;
+        return AppearanceData.pack(flowSeed, 16384 + style.shape().code() * 256 + amount, sharpnessCode);
     }
     @Override public Optional<net.minecraft.core.particles.ParticleGroup> getParticleGroup() { return GROUP; }
 

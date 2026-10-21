@@ -3,11 +3,35 @@
 Original examples by BuildWithoutReason, MIT licensed. These use only public
 ParticleFXLib APIs. They do not depend on Witchcraft or add gameplay.
 
+The new [capability catalogue](../docs/showcase-catalog.md) contains 12 themes and
+36 variants, with identical soft/original/sharp comparisons. Use `/particlefx` or
+assign the debug menu key in Controls (unassigned by default) to open the
+vanilla-style menu. Choose an animation and **Compare**, **Soft 0.5**,
+**Original 1**, or **Sharp 3**, then press **Play** or **Play All**.
+`ShowcaseCatalog` provides deterministic definitions and `ShowcasePlayer` provides
+callable play/compare/tour handles. The earlier examples below remain available.
+
+The menu's separate **Simple Particles** category contains nine presets, each
+with a 3 x 3 sharpness/size/color comparison. Call
+`ShowcasePlayer.compareSimple(SimpleParticleCatalog.Variant.FLOWING, center)` to
+reuse one. See the [simple-particle guide](../docs/simple-particles.md).
+
+For reusable cloud, fog and smoke settings, start with
+`Particles.cloud().size(2.4).count(16).color(0xBDA0E0).spawn(center)`.
+The [mist guide](../docs/mist-clouds.md) separates whole-cloud size from puff size
+and covers growth, fades, density, shape and motion.
+
 | Example | API / technique |
 | --- | --- |
 | `ShowcaseEffects.CELESTIAL_ENGINE` | Three tilted orbital layers, a spring-driven satellite group and styled wakes |
 | `AuroraHelix.spawn(center)` | A moving triple helix, gradient color and custom continuous trails |
 | `ShowcaseEffects.STELLAR_BLOOM` + `StellarBloom.emit` | Gathering core followed by native multicolor sparks and an expanding ring |
+| `SharpnessBloom.spawn(center)` | Soft mist, crisp sparks and teal beads that sweep sharpness from 0.5 to 3.5 and back |
+
+These earlier examples remain callable through their APIs below. For interactive
+previews, the debug menu supplies twelve themes with the same three sharpness
+profiles for each. Its **Stop** button cancels only the menu's preview.
+See the main README's [menu guide](../README.md#debug-menu).
 
 Call these from **client-only code on Minecraft's client thread**:
 
@@ -19,6 +43,10 @@ aurora.close(); // Cancels this example only; it otherwise expires naturally.
 OrbAnimationEngine.play(ShowcaseEffects.STELLAR_BLOOM, center);
 // Once its timeline reaches phase("burst").start() (65 ticks after play):
 StellarBloom.emit(center);
+
+// A seven-second animation; soft and sharp materials coexist without changing engine settings.
+var bloom = SharpnessBloom.spawn(center);
+bloom.close(); // Optional early cancellation; normally let it expire after 140 ticks.
 ```
 
 The timed effects are immutable definitions; copy/recolor/edit them with the
@@ -59,3 +87,36 @@ captures each composition once, checks for rendering/expiry, then exits. To repe
 one affected scene, add `-PparticleShowcaseScene=celestial`, `aurora`, or `bloom`.
 Captures are in `particlefxlib/run/screenshots/` inside the Linux mirror.
 Release-ready copies are saved under `curseforge/screenshots/` in the source project.
+
+## Sharpness Bloom GIF
+
+![Sharpness Bloom captured in Minecraft](../docs/media/sharpness-bloom.gif)
+
+`SharpnessBloom` submits 65 native particles (33 on Decreased; none on Minimal or
+beyond 32 blocks). Shared immutable styles animate the teal bead/wake sharpness
+`0.5 → 3.5 → 0.5`; golden sparks stay at `3.25`, pink rings at `2.5`, and mist at
+`0.55`. It changes no global appearance setting and creates no extra particles
+while running. The native engine keeps its shared 256-particle cap.
+
+Capture the example with the parent's isolated display wrapper:
+
+```powershell
+..\tools\minecraft-qa.ps1 start
+..\tools\minecraft-qa.ps1 launch -ArgumentList @('runClient','-p','particlefxlib','-PparticleShowcase=true','-PparticleShowcaseScene=sharpness')
+```
+
+The fixture records 80 real 1280×720 frames at two-tick intervals (10 fps), plus
+`04-sharpness-bloom.png`, checks rendering, expiry, density and culling, then logs
+`SHARPNESS BLOOM PASS` and exits. The resulting GIF lasts eight seconds, including
+quiet lead-in/out frames. From the library folder, encode the mirror's captures
+with Python and Pillow:
+
+```powershell
+python tools/create-sharpness-gif.py '<mirror>/particlefxlib/run/screenshots' docs/media/sharpness-bloom.gif
+```
+
+`minecraft-qa.ps1 status` reports the mirror path. The encoder preserves the
+rendered scene, crops around the complete bloom/arch, resizes to 800×600,
+uses one shared palette to prevent flicker,
+and verifies the GIF's duration and frame count. It can also create a QA contact
+sheet with `--contact-sheet build/previews/sharpness-bloom-contact.png`.

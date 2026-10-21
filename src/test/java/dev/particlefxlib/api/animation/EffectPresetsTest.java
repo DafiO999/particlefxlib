@@ -31,7 +31,7 @@ class EffectPresetsTest {
     @Test void changingAppearanceDoesNotChangeSeededMotionOrTiming() {
         var original = OrbEffects.orbit(0xAABBCC);
         var layer = original.layers().get(1);
-        var styled = layer.toBuilder().style(OrbStyle.SPARK.withTrail(TrailStyle.RIBBON)).build();
+        var styled = layer.toBuilder().style(OrbStyle.SPARK.withSharpness(3.25f).withTrail(TrailStyle.RIBBON.withSharpness(.5f))).build();
         for (int seed : new int[]{0, 123, -521}) {
             var before = new OrbMotion(original, layer, 3, 4, seed, 1.5);
             var after = new OrbMotion(original, styled, 3, 4, seed, 1.5);
@@ -43,6 +43,21 @@ class EffectPresetsTest {
                 assertEquals(before.appearance(tick), after.appearance(tick));
                 assertEquals(before.alive(tick), after.alive(tick));
             }
+        }
+    }
+
+    @Test void effectSharpnessCopiesAllEmittersAndPreservesTheDefinition() {
+        var original = OrbEffects.orbit(0xAABBCC).toBuilder()
+            .trail(new OrbEffect.Trail(OrbEffect.Role.RING, 2, 1, 12, .1f, 0xAABBCC)).build();
+        var sharp = original.withSharpness(3);
+        assertEquals(original.timeline(), sharp.timeline());
+        assertEquals(original.sounds(), sharp.sounds());
+        assertEquals(original.initialParticles(1), sharp.initialParticles(1));
+        assertEquals(3, sharp.trail().style().sharpness());
+        assertEquals(1, original.trail().style().sharpness());
+        for (int i = 0; i < original.layers().size(); i++) {
+            assertEquals(3, sharp.layers().get(i).style().sharpness());
+            assertEquals(original.layers().get(i), sharp.layers().get(i).toBuilder().style(original.layers().get(i).style()).build());
         }
     }
 

@@ -6,6 +6,8 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import java.io.IOException;
 import dev.particlefxlib.ParticleFXLib;
 import dev.particlefxlib.api.style.OrbStyle;
+import dev.particlefxlib.api.style.ParticleAppearance;
+import dev.particlefxlib.internal.render.AppearanceData;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -52,8 +54,10 @@ public final class CastingOrbMaterial {
     public static void draw(PoseStack.Pose pose, MultiBufferSource buffers, float size, int color, int entityId,
                             boolean air, OrbStyle style) {
         java.util.Objects.requireNonNull(style, "style");
+        if (shader != null) shader.getUniform("Sharpness").set(ParticleAppearance.sharpness());
         var vertices=buffers.getBuffer(air ? AIR_TYPE : SOFT_TYPE);
-        int seed=Math.floorMod(entityId*1597,4096), metadata=(255 + style.shape().code() * 256)<<16 | seed;
+        int seed=Math.floorMod(entityId*1597,4096);
+        int metadata=AppearanceData.pack(seed,255+style.shape().code()*256,AppearanceData.sharpnessCode(style.sharpness()));
         for (int corner=0;corner<4;corner++) {
             float x=corner==0||corner==3 ? -size : size, y=corner<2 ? -size : size;
             vertices.addVertex(pose,x,y,0).setColor(color>>16&255,color>>8&255,color&255,Math.round(style.opacity()*255))

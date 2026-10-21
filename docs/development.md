@@ -9,7 +9,7 @@ this directory independently. No Witchcraft classes or assets are required.
 ```
 
 The normal JAR and sources JAR go into `build/libs/`. Publishing uses
-`dev.particlefxlib:particlefxlib:0.1.1`. No public Maven repository
+`dev.particlefxlib:particlefxlib:0.1.2`. No public Maven repository
 is configured. Code, examples and original library assets are licensed under MIT
 by BuildWithoutReason; see `../LICENSE`.
 
@@ -57,8 +57,45 @@ command. Inspect the screenshot to verify appearance. See the parent's
 The flag adds `src/qa/java` only for that development run. Build distributable
 artifacts without `-PparticleLibraryQa=true`.
 
+To check only colored mist clouds, rising smoke and radial splashes, add
+`-PparticleLibraryQaScene=mist` to that launch. The fixture captures
+`particlefxlib/run/screenshots/particle-mist-gallery.png`, exercises Reduced/Minimal,
+distance culling, overload admission to the shared 256-orb budget and complete
+expiry, then logs `PARTICLE MIST QA PASS` and exits. Inspect that capture once.
+
+For adjustable material sharpness, use `-PparticleLibraryQaScene=sharpness`.
+Its `particle-sharpness-gallery.png` compares sharpness `0.5`, `1` and `3` in
+top/middle/bottom rows. Columns show flowing orbs, glow, ring, spark, mist, a
+moving orb/wake, and casting materials with a custom path. The fixture also
+checks a live engine-wide multiplier in both shaders, effect expiry and original
+lifetime preservation, restores engine sharpness `1`, and logs
+`PARTICLE SHARPNESS QA PASS` before exiting.
+
+Use `-PparticleLibraryQaScene=commands` for a short menu smoke test. The sole
+`/particlefx` command opens the debug menu without operator permission; animation
+commands have moved into buttons. The fixture checks the deferred opener,
+default comparison and owned Stop, captures `particle-debug-menu.png`, and logs
+`PARTICLE COMMAND QA PASS` before exiting.
+
+The 12-theme/36-variant catalogue has a focused capture run:
+`-PparticleShowcase=true -PparticleShowcaseScene=gallery`. Follow
+[the catalogue's verification guide](showcase-catalog.md#rendered-verification).
+
+For the nine simple-particle presets and their 3 x 3 comparisons, use
+`-PparticleShowcase=true -PparticleShowcaseScene=simple`. Follow
+[the simple-particle verification guide](simple-particles.md#verification).
+
+Use `-PparticleLibraryQa=true -PparticleLibraryQaScene=mist-options` for the new
+configurable cloud builder. It verifies sizes, shape, profiles, deterministic
+layout reuse, immutable snapshots, expiry, Reduced/Minimal behavior, range and
+the native cap; inspect its `particle-mist-options.png` once. Success logs
+`MIST OPTIONS QA PASS`. See [the API guide](mist-clouds.md).
+
 The release capture fixture is a separate `showcase` source set, activated in development
 runs with `-PparticleShowcase=true`. Follow `../examples/README.md` to reproduce the
 three actual in-game captures. The main JAR includes reusable example classes and
 their readable Java files, while excluding capture/QA classes even when that
 development flag is enabled. `verifyRelease` checks this boundary.
+
+For the appearance-preserving optimization checks and repeatable allocation/GPU
+microbenchmarks, see [the performance notes](performance.md).

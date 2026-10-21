@@ -2,6 +2,7 @@ package dev.particlefxlib.api.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.particlefxlib.api.animation.OrbTrail;
+import dev.particlefxlib.internal.render.AppearanceData;
 import java.util.List;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.phys.Vec3;
@@ -23,39 +24,77 @@ public final class SoftSpellPaths {
     }
     public static boolean trail(VertexConsumer vertices, Vec3 eye, OrbTrail history, float partial,
                          float width, int color, float opacity, float ticks, float taper) {
-        if (history.size()<3 || !history.hasMotion() || opacity<=.001f || width<=0 || ticks<=0 || SoftOrbParticle.sprites()==null) return false;
+        return trail(vertices,eye,history,partial,width,color,opacity,ticks,taper,1);
+    }
+    public static boolean trail(VertexConsumer vertices, Vec3 eye, OrbTrail history, float partial,
+                         float width, int color, float opacity, float ticks, float taper, float sharpness) {
+        if (opacity<=.001f || width<=0 || ticks<=0 || history.size()<3 || !history.hasMotion() || SoftOrbParticle.sprites()==null) return false;
+        int metadata=AppearanceData.pack(0,1024,AppearanceData.sharpnessCode(sharpness));
         final int count=16;
         double span=Math.min(ticks,history.size()-2+partial);
-        var points=new Vec3[count];
+        // Primitive staging keeps this call reentrant without allocating a graph
+        // of point, tangent, edge and corner vectors for every rendered wake.
+        var points=new double[count*3];
         double length=0;
         for (int i=0;i<count;i++) {
             var point=history.sample(partial,span*(1-i/(double)(count-1)));
-            points[i]=new Vec3(point.x(),point.y(),point.z());
-            if(i>0)length+=points[i].distanceTo(points[i-1]);
+            int at=i*3;points[at]=point.x();points[at+1]=point.y();points[at+2]=point.z();
+            if(i>0) {
+                double x=points[at]-points[at-3],y=points[at+1]-points[at-2],z=points[at+2]-points[at-1];
+                length+=Math.sqrt(x*x+y*y+z*z);
+            }
         }
         if(length<.015) return false;
         opacity*=Math.min(1,length/Math.max(.04,width*2));
-        var edges=new Vec3[count];
+        var edges=new double[count*3];var alphas=new float[count];
         for(int i=0;i<count;i++) {
             double t=i/(double)(count-1);
-            var tangent=points[Math.min(count-1,i+1)].subtract(points[Math.max(0,i-1)]).normalize();
-            edges[i]=edge(tangent,eye.subtract(points[i])).scale(width*Math.sqrt(t));
+            int at=i*3,before=Math.max(0,i-1)*3,after=Math.min(count-1,i+1)*3;
+            trailEdge(edges,at,points[after]-points[before],points[after+1]-points[before+1],points[after+2]-points[before+2],
+                eye.x-points[at],eye.y-points[at+1],eye.z-points[at+2],width*Math.sqrt(t));
+            alphas[i]=opacity*(float)Math.pow(t,taper);
         }
         for(int i=0;i<count-1;i++) {
-            var a=points[i].subtract(eye);var b=points[i+1].subtract(eye);
-            float alphaA=opacity*(float)Math.pow(i/(double)(count-1),taper);
-            float alphaB=opacity*(float)Math.pow((i+1)/(double)(count-1),taper);
-            trailVertex(vertices,a.subtract(edges[i]),0,color,alphaA);
-            trailVertex(vertices,a.add(edges[i]),1,color,alphaA);
-            trailVertex(vertices,b.add(edges[i+1]),1,color,alphaB);
-            trailVertex(vertices,b.subtract(edges[i+1]),0,color,alphaB);
+            int a=i*3,b=a+3;
+            double ax=points[a]-eye.x,ay=points[a+1]-eye.y,az=points[a+2]-eye.z;
+            double bx=points[b]-eye.x,by=points[b+1]-eye.y,bz=points[b+2]-eye.z;
+            trailVertex(vertices,ax-edges[a],ay-edges[a+1],az-edges[a+2],0,color,alphas[i],metadata);
+            trailVertex(vertices,ax+edges[a],ay+edges[a+1],az+edges[a+2],1,color,alphas[i],metadata);
+            trailVertex(vertices,bx+edges[b],by+edges[b+1],bz+edges[b+2],1,color,alphas[i+1],metadata);
+            trailVertex(vertices,bx-edges[b],by-edges[b+1],bz-edges[b+2],0,color,alphas[i+1],metadata);
         }
         trailDraws++;
         return true;
     }
 
+    private static void normalize(double[] result,int at,double x,double y,double z) {
+        double length=Math.sqrt(x*x+y*y+z*z);
+        if(length<1e-4)result[at]=result[at+1]=result[at+2]=0;
+        else {result[at]=x/length;result[at+1]=y/length;result[at+2]=z/length;}
+    }
+
+    private static void trailEdge(double[] result,int at,double tx,double ty,double tz,double x,double y,double z,double width) {
+        double length=Math.sqrt(tx*tx+ty*ty+tz*tz);
+        if(length<1e-4)tx=ty=tz=0;else {tx/=length;ty/=length;tz/=length;}
+        normalize(result,at,ty*z-tz*y,tz*x-tx*z,tx*y-ty*x);
+        if(result[at]*result[at]+result[at+1]*result[at+1]+result[at+2]*result[at+2]<.01) {
+            normalize(result,at,ty*0-tz,tz*0-tx*0,tx-ty*0);
+            if(result[at]*result[at]+result[at+1]*result[at+1]+result[at+2]*result[at+2]<.01) {
+                result[at]=1;result[at+1]=result[at+2]=0;
+            }
+        }
+        result[at]*=width;result[at+1]*=width;result[at+2]*=width;
+    }
+
     public static void path(VertexConsumer vertices, Vec3 eye, List<Vec3> points, float width,
                      int color, float opacity, boolean closed) {
+        path(vertices,eye,points,width,color,opacity,closed,1);
+    }
+
+    public static void path(VertexConsumer vertices, Vec3 eye, List<Vec3> points, float width,
+                     int color, float opacity, boolean closed, float sharpness) {
+        int metadata=AppearanceData.pack(LightTexture.FULL_BRIGHT&65535,LightTexture.FULL_BRIGHT>>>16,
+            AppearanceData.sharpnessCode(sharpness));
         var sprites = SoftOrbParticle.sprites();
         if (sprites == null || points.size() < 2 || opacity <= 0) return;
         var sprite = sprites.get(0, 1);
@@ -75,10 +114,10 @@ public final class SoftSpellPaths {
             Vec3 a = points.get(i).subtract(eye), b = points.get(next).subtract(eye);
             float alphaA = opacity * (closed ? 1 : Math.min(1, Math.min(i, count - 1 - i) / 2f));
             float alphaB = opacity * (closed ? 1 : Math.min(1, Math.min(next, count - 1 - next) / 2f));
-            vertex(vertices, a.subtract(edges[i]), sprite.getU0(), middleV, color, alphaA);
-            vertex(vertices, a.add(edges[i]), sprite.getU1(), middleV, color, alphaA);
-            vertex(vertices, b.add(edges[next]), sprite.getU1(), middleV, color, alphaB);
-            vertex(vertices, b.subtract(edges[next]), sprite.getU0(), middleV, color, alphaB);
+            vertex(vertices, a.subtract(edges[i]), sprite.getU0(), middleV, color, alphaA, metadata);
+            vertex(vertices, a.add(edges[i]), sprite.getU1(), middleV, color, alphaA, metadata);
+            vertex(vertices, b.add(edges[next]), sprite.getU1(), middleV, color, alphaB, metadata);
+            vertex(vertices, b.subtract(edges[next]), sprite.getU0(), middleV, color, alphaB, metadata);
         }
     }
 
@@ -91,16 +130,16 @@ public final class SoftSpellPaths {
         return edge;
     }
 
-    private static void vertex(VertexConsumer vertices, Vec3 point, float u, float v, int color, float alpha) {
+    private static void vertex(VertexConsumer vertices, Vec3 point, float u, float v, int color, float alpha, int metadata) {
         vertices.addVertex((float) point.x, (float) point.y, (float) point.z)
             .setUv(u, v).setColor((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f,
-                (color & 255) / 255f, alpha).setLight(LightTexture.FULL_BRIGHT);
+                (color & 255) / 255f, alpha).setLight(metadata);
     }
 
-    private static void trailVertex(VertexConsumer vertices,Vec3 point,float u,int color,float alpha) {
-        vertices.addVertex((float)point.x,(float)point.y,(float)point.z).setUv(u,0)
+    private static void trailVertex(VertexConsumer vertices,double x,double y,double z,float u,int color,float alpha,int metadata) {
+        vertices.addVertex((float)x,(float)y,(float)z).setUv(u,0)
             .setColor((color>>16&255)/255f,(color>>8&255)/255f,(color&255)/255f,alpha)
-            .setLight(1024<<16);
+            .setLight(metadata);
     }
 
     private SoftSpellPaths() {}

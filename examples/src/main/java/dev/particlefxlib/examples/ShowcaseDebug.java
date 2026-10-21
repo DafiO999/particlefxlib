@@ -1,0 +1,76 @@
+package dev.particlefxlib.examples;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.particlefxlib.ParticleFXLib;
+import dev.particlefxlib.api.client.SoftOrbParticle;
+import dev.particlefxlib.examples.ShowcaseCatalog.Mode;
+import dev.particlefxlib.examples.ShowcaseCatalog.Variant;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.ParticleStatus;
+import net.minecraft.network.chat.Component;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+
+/** Owns only the debug menu's preview, without changing the engine's global appearance. */
+@EventBusSubscriber(modid=ParticleFXLib.ID,value=Dist.CLIENT)
+public final class ShowcaseDebug {
+    public static final KeyMapping OPEN_MENU=new KeyMapping("key.particlefxlib.debug",
+        InputConstants.Type.KEYSYM,InputConstants.UNKNOWN.getValue(),"key.categories.particlefxlib");
+    private static ShowcasePlayer playback;
+    private static Object level;
+    private static boolean openRequested;
+
+    /** Deferred so the chat screen can finish closing before the menu opens. */
+    public static void requestOpen() {openRequested=true;}
+    public static boolean isPlaying() {return playback!=null && playback.isPlaying();}
+    public static void stop() {if(playback!=null) {playback.close();playback=null;}}
+
+    /** Null mode means the standard soft/original/sharp comparison. Null result means success. */
+    public static Component play(Variant variant,Mode mode,boolean all) {
+        return start(center -> all ? mode==null ? ShowcasePlayer.tour(center) : ShowcasePlayer.tour(mode,center)
+            : mode==null ? ShowcasePlayer.compare(variant,center) : ShowcasePlayer.play(variant,mode,center));
+    }
+
+    public static Component playSimple(SimpleParticleCatalog.Variant variant,Mode mode,boolean all) {
+        return start(center -> all ? mode==null ? ShowcasePlayer.simpleTour(center) : ShowcasePlayer.simpleTour(mode,center)
+            : mode==null ? ShowcasePlayer.compareSimple(variant,center) : ShowcasePlayer.playSimple(variant,mode,center));
+    }
+
+    private static Component start(java.util.function.Function<net.minecraft.world.phys.Vec3,ShowcasePlayer> factory) {
+        var mc=Minecraft.getInstance();
+        if(mc.level==null || mc.player==null || SoftOrbParticle.sprites()==null)
+            return Component.translatable("particlefxlib.debug.unavailable");
+        if(mc.options.particles().get()==ParticleStatus.MINIMAL)
+            return Component.translatable("particlefxlib.debug.minimal");
+        syncLevel();stop();
+        var center=mc.player.getEyePosition().add(mc.player.getLookAngle().scale(ShowcaseCatalog.PREVIEW_DISTANCE));
+        playback=factory.apply(center);
+        if(!isPlaying()) {stop();return Component.translatable("particlefxlib.debug.budget");}
+        return null;
+    }
+
+    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+        var mc=Minecraft.getInstance();syncLevel();
+        if(playback!=null && !playback.isPlaying())playback=null;
+        while(OPEN_MENU.consumeClick())if(mc.screen==null)requestOpen();
+        if(openRequested) {
+            openRequested=false;
+            if(mc.level!=null && mc.player!=null)mc.setScreen(new ShowcaseDebugMenu());
+        }
+    }
+
+    private static void syncLevel() {
+        var current=Minecraft.getInstance().level;
+        if(level!=current) {stop();level=current;}
+    }
+
+    @EventBusSubscriber(modid=ParticleFXLib.ID,value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
+    public static final class Keys {
+        @SubscribeEvent public static void register(RegisterKeyMappingsEvent event) {event.register(OPEN_MENU);}
+    }
+    private ShowcaseDebug() {}
+}

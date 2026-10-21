@@ -1,5 +1,7 @@
 # ParticleFXLib
 
+![ParticleFXLib: animated Celestial Engine, Aurora Helix and Stellar Bloom in the observatory](media/showcase-banner.gif)
+
 **Small lights. Big possibilities.**
 
 Turn a handful of particles into a miniature solar system, a twisting aurora, or a
@@ -14,7 +16,10 @@ it into an orbit, let a ribbon follow its path, then send it scattering into spa
 Compose the result with reusable styles and timed phases instead of building a
 new renderer for every effect.
 
-- **Four appearances:** flowing orbs, soft glows, hollow rings, and sharp sparks.
+- **Five appearances:** flowing orbs, soft glows, hollow rings, sharp sparks,
+  and billowing colored mist.
+- **Adjustable sharpness:** keep the original soft profile, soften it further,
+  or sharpen particles, casting surfaces and wakes for a crisper look.
 - **Continuous trails:** wisps and broad ribbons with adjustable length, width,
   opacity, and taper. Trails are geometry, so each wake does not need a cloud of
   extra particles.
@@ -28,6 +33,21 @@ new renderer for every effect.
   Minimal settings, and hooks for each mod's own particle and sound budgets.
 
 ## A little inspiration
+
+New in **0.1.2**: configurable colored mist and fog, adjustable sharpness, and
+side-by-side examples that keep the same motion and colors across profiles.
+
+![Colored clouds, violet ground fog and rising fumes in the observatory](screenshots/04-colored-mist.png)
+
+![The same orbital animation with Soft 0.5, Original 1 and Sharp 3, from left to right](screenshots/05-sharpness-comparison.png)
+
+![Soft violet mist, teal beads, rings and crisp sparks in one composition](screenshots/06-sharpness-bloom.png)
+
+The looping banner animates the same three scenes as the gallery: Celestial
+Engine, Aurora Helix and Stellar Bloom. Every panel keeps the observatory, pool,
+arch and pillars visible, with staggered loops and no text overlays. Use `/particlefx`
+in a world to try all twelve debug showcases and their soft/original/sharp comparisons.
+The debug menu key is unassigned by default and can be assigned in Controls.
 
 The gallery shows three example animations rendered in Minecraft with the library:
 

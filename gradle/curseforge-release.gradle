@@ -15,11 +15,15 @@ def verifyRelease = tasks.register('verifyRelease') {
         def summary = file('curseforge/summary.txt').text.trim()
         if (!summary.endsWith('.') || summary.count('.') != 1 || summary.contains('\n'))
             throw new GradleException('CurseForge summary must be one sentence on one line.')
+        if (!file('curseforge/release-notes.md').text.startsWith("# ParticleFXLib ${project.version}"))
+            throw new GradleException('The changelog must start with the current release version.')
         new ZipFile(tasks.named('jar', Jar).get().archiveFile.get().asFile).withCloseable { jar ->
             def metadata = jar.getInputStream(jar.getEntry('META-INF/neoforge.mods.toml')).getText('UTF-8')
             for (def required : ['modId="particlefxlib"', 'displayName="ParticleFXLib"',
                 'license="MIT"', 'authors="BuildWithoutReason"', 'logoFile="particlefxlib.png"'])
                 if (!metadata.contains(required)) throw new GradleException("Missing mod metadata: $required")
+            if (!metadata.contains("version=\"${project.version}\""))
+                throw new GradleException('The mod JAR must declare the current release version.')
             def description = (metadata =~ /(?s)description='''\s*(.*?)\s*'''/)
             if (!description.find() || description.group(1).count('.') != 2)
                 throw new GradleException('The mod file description must contain two sentences.')
@@ -30,18 +34,28 @@ def verifyRelease = tasks.register('verifyRelease') {
             if (jar.entries().toList().any { it.name.endsWith('.class') &&
                 (it.name.contains('/qa/') || it.name.contains('/showcase/')) })
                 throw new GradleException('Do not ship QA or screenshot fixtures in the mod JAR.')
-            for (def example : ['ShowcaseEffects', 'AuroraHelix', 'StellarBloom']) {
+            if (jar.entries().toList().any { it.name.startsWith('assets/particlefxlib/shaders/') &&
+                it.name.tokenize('/').last().startsWith('qa_') })
+                throw new GradleException('Do not ship frozen reference shaders in the mod JAR.')
+            for (def example : ['ShowcaseEffects', 'AuroraHelix', 'StellarBloom', 'SharpnessBloom', 'ShowcaseCatalog', 'SimpleParticleCatalog', 'ShowcasePlayer', 'ShowcaseDebug', 'ShowcaseDebugMenu', 'ExampleCommands']) {
                 if (jar.getEntry("dev/particlefxlib/examples/${example}.class") == null ||
                     jar.getEntry("examples/src/main/java/dev/particlefxlib/examples/${example}.java") == null)
                     throw new GradleException("Main JAR must include callable and readable example: $example")
             }
             if (jar.getEntry('examples/README.md') == null)
                 throw new GradleException('Main JAR must include the example usage guide.')
+            if (jar.getEntry('docs/simple-particles.md') == null)
+                throw new GradleException('Main JAR must include the simple-particle comparison guide.')
+            if (jar.getEntry('docs/mist-clouds.md') == null ||
+                jar.getEntry('dev/particlefxlib/api/style/MistStyle.class') == null ||
+                jar.getEntry('dev/particlefxlib/api/client/Particles$CloudBuilder.class') == null)
+                throw new GradleException('Main JAR must include the configurable mist API and its usage guide.')
         }
         new ZipFile(tasks.named('sourcesJar', Jar).get().archiveFile.get().asFile).withCloseable { jar ->
             if (jar.getEntry('examples/src/main/java/dev/particlefxlib/examples/ShowcaseEffects.java') == null ||
                 jar.getEntry('examples/src/main/java/dev/particlefxlib/examples/AuroraHelix.java') == null ||
-                jar.getEntry('examples/src/main/java/dev/particlefxlib/examples/StellarBloom.java') == null)
+                jar.getEntry('examples/src/main/java/dev/particlefxlib/examples/StellarBloom.java') == null ||
+                jar.getEntry('examples/src/main/java/dev/particlefxlib/examples/SharpnessBloom.java') == null)
                 throw new GradleException('Source distribution must preserve the showcased animation examples.')
         }
     }
@@ -74,24 +88,46 @@ def prepare = tasks.register('prepareCurseForgeRelease', Copy) {
     into 'curseforge/files'
     inputs.files('curseforge/icon.png', 'curseforge/summary.txt', 'curseforge/description.md', 'curseforge/release-notes.md')
     inputs.files(fileTree('curseforge/screenshots'))
+    inputs.file('curseforge/media/showcase-banner.gif')
     doLast {
-        def screenshots = ['01-celestial-engine.png','02-aurora-helix.png','03-stellar-bloom.png']
+        def screenshots = ['01-celestial-engine.png','02-aurora-helix.png','03-stellar-bloom.png',
+            '04-colored-mist.png','05-sharpness-comparison.png','06-sharpness-bloom.png']
         for (def name : screenshots)
             if (!file("curseforge/screenshots/$name").isFile()) throw new GradleException("Missing native screenshot: $name")
+        for (def name : screenshots.drop(3)) {
+            def upload = ImageIO.read(file("curseforge/screenshots/$name"))
+            def original = ImageIO.read(file("curseforge/screenshots/originals/$name"))
+            if (upload == null || upload.width != 848 || upload.height != 477 ||
+                original == null || original.width != 1280 || original.height != 720)
+                throw new GradleException("Release photo must include an 848x477 upload and 1280x720 native original: $name")
+        }
+        def banner = file('curseforge/media/showcase-banner.gif')
+        def bannerImage = ImageIO.read(banner)
+        if (bannerImage == null || bannerImage.width != 840 || bannerImage.height != 160)
+            throw new GradleException('The description banner must be an 840 by 160 three-scene GIF (within the 850-pixel limit).')
+        if (banner.length() >= 2000000)
+            throw new GradleException('The description banner must be smaller than 2 MB.')
         def assets = [file('curseforge/icon.png'), file('curseforge/summary.txt'), file('curseforge/description.md'),
-            file('curseforge/release-notes.md'), *screenshots.collect { file("curseforge/screenshots/$it") },
-            *fileTree('curseforge/files').files.sort { it.name }]
+            file('curseforge/release-notes.md'), banner, *fileTree('curseforge/screenshots').files.sort { it.path },
+            *[tasks.named('jar'),tasks.named('sourcesJar'),tasks.named('examplesZip')].collect {
+                file("curseforge/files/${it.get().archiveFile.get().asFile.name}") }]
         def manifest = [name:'ParticleFXLib', author:'BuildWithoutReason', license:'MIT',
             version:project.version.toString(), minecraft:'1.21.1', neoForgeMinimum:project.neo_version,
             java:21, published:false,
+            releaseType:'release', modLoader:'NeoForge', changelog:'release-notes.md',
+            mainFile:"files/${tasks.named('jar').get().archiveFile.get().asFile.name}",
+            sourceFile:"files/${tasks.named('sourcesJar').get().archiveFile.get().asFile.name}",
+            examplesFile:"files/${tasks.named('examplesZip').get().archiveFile.get().asFile.name}",
+            featuredScreenshots:screenshots.drop(3).collect { "screenshots/$it" },
             summary:file('curseforge/summary.txt').text.trim(),
-            screenshotSource:'Native Minecraft captures on isolated WSL2 Xvfb; no image editing or shader pack.',
+            screenshotSource:'Native Minecraft captures on isolated WSL2 Xvfb, same observatory/camera/lighting, no UI or labels; new upload copies resized to 848x477 with 1280x720 originals included; banner panels cropped, resized and arranged; no shader pack.',
             files:assets.collect { asset ->
                 def entry = [path:file('curseforge').toPath().relativize(asset.toPath()).toString().replace('\\','/'), bytes:asset.length(),
                     sha256:MessageDigest.getInstance('SHA-256').digest(asset.bytes).encodeHex().toString()]
-                if (asset.name.endsWith('.png')) {
+                if (asset.name.endsWith('.png') || asset.name.endsWith('.gif')) {
                     def png = ImageIO.read(asset);entry.width=png.width;entry.height=png.height
                 }
+                if (asset == banner) {entry.animated=true;entry.durationMs=8000;entry.loop=true}
                 entry
             }]
         file('curseforge/release-manifest.json').text = JsonOutput.prettyPrint(JsonOutput.toJson(manifest))+'\n'
@@ -103,6 +139,11 @@ tasks.register('curseForgeReleaseZip', Zip) {
     dependsOn prepare
     archiveBaseName = 'particlefxlib-curseforge'
     destinationDirectory = layout.buildDirectory.dir('distributions')
-    from('curseforge')
+    from('curseforge') { exclude 'files/**' }
+    into('files') {
+        from tasks.named('jar')
+        from tasks.named('sourcesJar')
+        from tasks.named('examplesZip')
+    }
     from('LICENSE')
 }

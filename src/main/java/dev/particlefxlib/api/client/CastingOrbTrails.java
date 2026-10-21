@@ -2,7 +2,6 @@ package dev.particlefxlib.api.client;
 
 import com.mojang.blaze3d.vertex.*;
 import dev.particlefxlib.api.animation.OrbTrail;
-import dev.particlefxlib.api.animation.OrbVector;
 import dev.particlefxlib.api.style.TrailStyle;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -42,8 +41,8 @@ public final class CastingOrbTrails {
 
     private static void record(Wake wake) {
         var entity=wake.entity;
-        wake.history.update(entity.tickCount,new OrbVector(entity.xOld,entity.yOld,entity.zOld),
-            new OrbVector(entity.getX(),entity.getY(),entity.getZ()));
+        wake.history.update(entity.tickCount,entity.xOld,entity.yOld,entity.zOld,
+            entity.getX(),entity.getY(),entity.getZ());
     }
 
     public static void position(Entity entity,float partial,PoseStack poses,float size,int color) {
@@ -81,7 +80,7 @@ public final class CastingOrbTrails {
             if(wake.entity.position().distanceToSqr(eye)>64*64)continue;
             SoftSpellPaths.trail(vertices,eye,wake.history,wake.seen==now ? partial : 1,
                 wake.size*wake.style.width(),wake.color,wake.style.opacity()*fade*fade,
-                wake.style.ticks(),wake.style.taper());
+                wake.style.ticks(),wake.style.taper(),wake.style.sharpness());
         }
         var mesh=vertices.build();if(mesh!=null)BufferUploader.drawWithShader(mesh);
     }
