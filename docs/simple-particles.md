@@ -20,28 +20,28 @@ Nine simple presets isolate the basic materials and small motion examples:
 | Drifting Mote | Gentle drifting motion without a wake |
 | Pulsing Glow | A small, synchronized size pulse |
 
-**Compare** shows a 3 x 3 grid. Columns change only sharpness, while rows change
-the authored size and color:
+Each preset shows three particles. **Blur** (0.25–4, default 1) and **Pixel**
+(0–4, default 0) apply to all three. Lower Blur is sharper; higher Blur is softer.
+Pixel 0 preserves smooth materials; 1 gives a 16-texel grid, and 4 is very coarse.
 
-| Row | Size (half-width in blocks) | Color | Left | Center | Right |
-| --- | ---: | --- | --- | --- | --- |
-| Top | .22 | Cyan `0x75E9E3` | Soft .5 | Original 1 | Sharp 3 |
-| Middle | .40 | Violet `0xC09AFF` | Soft .5 | Original 1 | Sharp 3 |
-| Bottom | .65 | Gold `0xFFD28A` | Soft .5 | Original 1 | Sharp 3 |
+| Row | Size (half-width in blocks) | Color |
+| --- | ---: | --- |
+| Top | .22 | Cyan `0x75E9E3` |
+| Middle | .40 | Violet `0xC09AFF` |
+| Bottom | .65 | Gold `0xFFD28A` |
 
-Each row shares the same motion, timing, size and color across columns. Shader
-material seeds also match. Only sharpness differs across a row. The pulse preset
+Slider changes preserve motion, timing, size, color and shader seeds. The pulse preset
 scales all authored sizes together; the mist preset disables automatic puff
 growth so its sizes stay directly comparable.
 
-**Soft 0.5**, **Original 1**, and **Sharp 3** show the three size/color rows in a
-single column. **Play All** tours the nine presets using the selected view.
+**Play All** tours the nine presets using the same slider settings.
 Every preset plays for eight seconds, with a one-second gap in the tour.
-Reopening the menu remembers the category and selection. **Stop** removes only
+Reopening the menu remembers the category, selection and sliders. **Stop** removes only
 the menu's own preview. There are no labels over the particles.
 
-Comparisons need just nine native particles; a single-mode view needs three.
-Decreased retains one particle per cell to keep the comparison complete.
+Menu previews need just three native particles. The reusable comparison API
+needs nine, with equal-motion Soft / Original / Sharp columns, left to right.
+Decreased retains one particle per cell to keep the examples complete.
 Minimal suppresses playback. The existing range, native particle cap, two-handle
 limit and shared animation budget still apply. No new textures or render passes
 are needed, and no particles are continuously emitted.
@@ -57,6 +57,8 @@ var column = ShowcasePlayer.playSimple(SimpleParticleCatalog.Variant.MIST,
 grid.close();
 column.close();
 var tour = ShowcasePlayer.simpleTour(center);
+var custom = ShowcasePlayer.playSimple(SimpleParticleCatalog.Variant.MIST,
+    ShowcaseAppearance.DEFAULT.withBlur(.75f).withPixelization(1.5f), center);
 ```
 
 `SimpleParticleCatalog` contains deterministic, server-safe sample data and

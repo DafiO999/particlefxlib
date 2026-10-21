@@ -40,6 +40,7 @@ public class SoftOrbParticle extends TextureSheetParticle {
     private OrbStyle style = OrbStyle.DEFAULT;
     private MistStyle mistStyle = MistStyle.DEFAULT;
     private int sharpnessCode;
+    private float pixelizationOffset;
     private boolean renderedTrail;
     private int renderedAge = -1;
     private float previousAlpha, nextAlpha, previousSize, nextSize;
@@ -57,6 +58,7 @@ public class SoftOrbParticle extends TextureSheetParticle {
             if (!drawingLate) return null;
             RenderSystem.setShader(() -> shader);
             shader.getUniform("Sharpness").set(ParticleAppearance.sharpness());
+            shader.getUniform("Pixelization").set(ParticleAppearance.pixelization());
             RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_PARTICLES);
             RenderSystem.enableBlend(); RenderSystem.defaultBlendFunc(); RenderSystem.depthMask(false);
             return tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
@@ -114,6 +116,8 @@ public class SoftOrbParticle extends TextureSheetParticle {
     public SoftOrbParticle mistStyle(MistStyle profile) {mistStyle=java.util.Objects.requireNonNull(profile,"profile");return this;}
     public MistStyle mistStyle() {return mistStyle;}
 
+    /** Current immutable material settings. */
+    public OrbStyle style() {return style;}
     /** Changes appearance without replacing native motion or the particle's lifetime. */
     public SoftOrbParticle style(OrbStyle style) {
         java.util.Objects.requireNonNull(style, "style");
@@ -123,6 +127,7 @@ public class SoftOrbParticle extends TextureSheetParticle {
         }
         this.style = style;
         sharpnessCode = AppearanceData.sharpnessCode(style.sharpness());
+        pixelizationOffset = AppearanceData.pixelizationOffset(style.pixelization());
         return this;
     }
 
@@ -160,7 +165,7 @@ public class SoftOrbParticle extends TextureSheetParticle {
                 float wakeAlpha=alpha*wake.opacity()*Math.clamp(quadSize/.28f,.35f,1)*trailStrength();
                 renderedTrail |= SoftSpellPaths.trail(vertices,camera.getPosition(),trail,partialTick,
                     quadSize*wake.width(),qaColor(),wakeAlpha,trailTicks(),wake.taper(),
-                    Math.clamp(style.sharpness()*wake.sharpness(),.25f,4f));
+                    Math.clamp(style.sharpness()*wake.sharpness(),.25f,4f),Math.max(style.pixelization(),wake.pixelization()));
             }
             var head=trail.sample(partialTick,0);
             x=xo=head.x();y=yo=head.y();z=zo=head.z();
@@ -175,8 +180,8 @@ public class SoftOrbParticle extends TextureSheetParticle {
     public boolean qaTrailRendered() { return renderedTrail; }
     // Local coordinates let the shared shader form and merge currents before
     // sampling the atlas, without bleeding into neighboring particle sprites.
-    @Override protected float getU0() { return 0; }
-    @Override protected float getU1() { return 1; }
+    @Override protected float getU0() { return pixelizationOffset; }
+    @Override protected float getU1() { return pixelizationOffset+1; }
     @Override protected float getV0() { return 0; }
     @Override protected float getV1() { return 1; }
     @Override public ParticleRenderType getRenderType() { return RENDER_TYPE; }

@@ -7,6 +7,7 @@ import dev.particlefxlib.api.client.MoteParticles;
 import dev.particlefxlib.api.style.OrbStyle;
 import dev.particlefxlib.api.style.MistStyle;
 import dev.particlefxlib.api.style.ParticleAppearance;
+import dev.particlefxlib.api.style.Pixelization;
 import dev.particlefxlib.api.style.TrailStyle;
 import dev.particlefxlib.examples.AuroraHelix;
 import dev.particlefxlib.examples.ShowcaseEffects;
@@ -14,11 +15,29 @@ import dev.particlefxlib.examples.StellarBloom;
 import dev.particlefxlib.examples.SharpnessBloom;
 import dev.particlefxlib.examples.ShowcaseCatalog;
 import dev.particlefxlib.examples.ShowcasePlayer;
+import dev.particlefxlib.examples.ShowcaseAppearance;
 import dev.particlefxlib.examples.SimpleParticleCatalog;
 import net.minecraft.world.phys.Vec3;
 
 /** Compile-only external client consumer: the main library JAR is its only library artifact. */
 public final class JarOnlyConsumer {
+    public static void appearanceForAuthors(Vec3 center) {
+        Particles.cloud().color(0xBDA0E0).blur(1.5f).pixelization(Pixelization.MINECRAFT).spawn(center);
+        Particles.orb().blur(.5f).pixelization(Pixelization.FINE).spawn(center);
+        var style=OrbStyle.GLOW.withBlur(.5f).withPixelization(Pixelization.MINECRAFT)
+            .withTrail(TrailStyle.RIBBON.withBlur(2).withPixelization(Pixelization.COARSE));
+        Particles.orb(style).spawn(center);
+        OrbAnimationEngine.play(ShowcaseEffects.STELLAR_BLOOM.withBlur(2).withPixelization(Pixelization.MINECRAFT),center);
+        var preview=ShowcaseAppearance.DEFAULT.withBlur(.75f).withPixelization(Pixelization.MINECRAFT);
+        ShowcasePlayer.play(ShowcaseCatalog.Variant.NEBULA,preview,center).close();
+        ParticleAppearance.setBlur(1);
+    }
+    public static void pixelized(Vec3 center) {
+        Particles.cloud().pixelization(1).spawn(center);
+        Particles.orb(OrbStyle.GLOW.withPixelization(1)).trail(TrailStyle.RIBBON.withPixelization(2)).spawn(center);
+        OrbAnimationEngine.play(ShowcaseEffects.STELLAR_BLOOM.withPixelization(1),center);
+        ParticleAppearance.setPixelization(0);
+    }
     public static OrbEffect definition() { return ShowcaseEffects.CELESTIAL_ENGINE.withColor(0x85FFE6); }
     public static SharpnessBloom sharpnessExample(Vec3 center) { return SharpnessBloom.spawn(center); }
     public static ShowcasePlayer equalShowcases(Vec3 center) {return ShowcasePlayer.compare(ShowcaseCatalog.Variant.NEBULA,center);}

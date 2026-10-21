@@ -3,7 +3,7 @@ package dev.particlefxlib.api.style;
 import java.util.Objects;
 
 /** Reusable appearance, independent of color, size and motion. Safe on either side. */
-public record OrbStyle(Shape shape, float opacity, TrailStyle trail, float sharpness) {
+public record OrbStyle(Shape shape, float opacity, TrailStyle trail, float sharpness, float pixelization) {
     // Codes are part of the shader vertex format. Keep existing values stable.
     public enum Shape {
         FLOWING(0), GLOW(1), RING(2), SPARK(3), MIST(4);
@@ -22,6 +22,7 @@ public record OrbStyle(Shape shape, float opacity, TrailStyle trail, float sharp
 
     public OrbStyle {
         ParticleAppearance.checkedSharpness(sharpness);
+        ParticleAppearance.checkedPixelization(pixelization);
         Objects.requireNonNull(shape, "shape");
         Objects.requireNonNull(trail, "trail");
         if (!Float.isFinite(opacity) || opacity < 0 || opacity > 1) {
@@ -31,8 +32,16 @@ public record OrbStyle(Shape shape, float opacity, TrailStyle trail, float sharp
 
     /** Original constructor keeps the original soft profile. */
     public OrbStyle(Shape shape, float opacity, TrailStyle trail) { this(shape, opacity, trail, 1); }
+    public OrbStyle(Shape shape, float opacity, TrailStyle trail, float sharpness) {this(shape,opacity,trail,sharpness,0);}
 
-    public OrbStyle withTrail(TrailStyle trail) { return new OrbStyle(shape, opacity, trail, sharpness); }
-    public OrbStyle withOpacity(float opacity) { return new OrbStyle(shape, opacity, trail, sharpness); }
-    public OrbStyle withSharpness(float sharpness) { return new OrbStyle(shape, opacity, trail, sharpness); }
+    public OrbStyle withTrail(TrailStyle trail) { return new OrbStyle(shape, opacity, trail, sharpness, pixelization); }
+    public OrbStyle withOpacity(float opacity) { return new OrbStyle(shape, opacity, trail, sharpness, pixelization); }
+    /** 0.25 to 4; 1 is original, smaller is softer, larger is sharper. Includes the wake. */
+    public OrbStyle withSharpness(float sharpness) { return new OrbStyle(shape, opacity, trail, sharpness, pixelization); }
+    /** Current softness on the menu's scale: 1 is original; larger is softer. */
+    public float blur() {return 1/sharpness;}
+    /** 0.25 to 4; 1 is original, smaller is sharper, larger is softer. Replaces sharpness with 1/blur. */
+    public OrbStyle withBlur(float blur) {return withSharpness(1/ParticleAppearance.checkedBlur(blur));}
+    /** 0 to 4; 0 is smooth. Accepts named {@link Pixelization} values. Independent of blur/sharpness. */
+    public OrbStyle withPixelization(float value) {return new OrbStyle(shape,opacity,trail,sharpness,value);}
 }

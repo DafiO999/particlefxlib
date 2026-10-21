@@ -1,6 +1,7 @@
 package dev.particlefxlib.api.animation;
 
 import dev.particlefxlib.api.style.OrbStyle;
+import dev.particlefxlib.api.style.ParticleAppearance;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -136,13 +137,23 @@ public record OrbEffect(OrbTimeline timeline, List<Layer> layers, Trail trail, L
         return new OrbEffect(timeline, recolored, tail, sounds);
     }
 
-    /** Copies the effect's appearance, preserving every motion, lifetime and sound setting. */
+    /** Copies appearance at sharpness 0.25 to 4 (1 is original); preserves motion, lifetime and sounds. */
     public OrbEffect withSharpness(float sharpness) {
         var restyled = layers.stream()
             .map(layer -> layer.toBuilder().style(layer.style().withSharpness(sharpness)).build()).toList();
         var tail = trail == null ? null : new Trail(trail.source(), trail.cadence(), trail.count(),
             trail.life(), trail.size(), trail.color(), trail.style().withSharpness(sharpness));
         return new OrbEffect(timeline, restyled, tail, sounds);
+    }
+
+    /** Copies appearance at blur 0.25 to 4; 1 is original, larger is softer. Same scale as the menu. */
+    public OrbEffect withBlur(float blur) {return withSharpness(1/ParticleAppearance.checkedBlur(blur));}
+
+    /** Copies only the material grid (0 to 4, or named Pixelization values); preserves motion, timing and sounds. */
+    public OrbEffect withPixelization(float value) {
+        var restyled=layers.stream().map(layer -> layer.toBuilder().style(layer.style().withPixelization(value)).build()).toList();
+        var tail=trail==null ? null : new Trail(trail.source(),trail.cadence(),trail.count(),trail.life(),trail.size(),trail.color(),trail.style().withPixelization(value));
+        return new OrbEffect(timeline,restyled,tail,sounds);
     }
 
     public static final class Builder {

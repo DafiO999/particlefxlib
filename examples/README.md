@@ -3,18 +3,19 @@
 Original examples by BuildWithoutReason, MIT licensed. These use only public
 ParticleFXLib APIs. They do not depend on Witchcraft or add gameplay.
 
-The new [capability catalogue](../docs/showcase-catalog.md) contains 12 themes and
-36 variants, with identical soft/original/sharp comparisons. Use `/particlefx` or
+The [capability catalogue](../docs/showcase-catalog.md) contains 12 themes with
+adjustable blur and pixelization. Use `/particlefx` or
 assign the debug menu key in Controls (unassigned by default) to open the
-vanilla-style menu. Choose an animation and **Compare**, **Soft 0.5**,
-**Original 1**, or **Sharp 3**, then press **Play** or **Play All**.
+vanilla-style menu. Choose an animation, adjust **Blur** (0.25–4; default 1) and
+**Pixel** (0–4; default 0), then press **Play** or **Play All**.
 `ShowcaseCatalog` provides deterministic definitions and `ShowcasePlayer` provides
 callable play/compare/tour handles. The earlier examples below remain available.
 
 The menu's separate **Simple Particles** category contains nine presets, each
-with a 3 x 3 sharpness/size/color comparison. Call
+with three size/color rows using those same sliders. Call
 `ShowcasePlayer.compareSimple(SimpleParticleCatalog.Variant.FLOWING, center)` to
-reuse one. See the [simple-particle guide](../docs/simple-particles.md).
+reuse the equal-motion 3 x 3 Soft / Original / Sharp comparison from code.
+See the [simple-particle guide](../docs/simple-particles.md).
 
 For reusable cloud, fog and smoke settings, start with
 `Particles.cloud().size(2.4).count(16).color(0xBDA0E0).spawn(center)`.
@@ -29,8 +30,8 @@ and covers growth, fades, density, shape and motion.
 | `SharpnessBloom.spawn(center)` | Soft mist, crisp sparks and teal beads that sweep sharpness from 0.5 to 3.5 and back |
 
 These earlier examples remain callable through their APIs below. For interactive
-previews, the debug menu supplies twelve themes with the same three sharpness
-profiles for each. Its **Stop** button cancels only the menu's preview.
+previews, the debug menu supplies twelve themes with adjustable blur and pixelization
+for each. Its **Stop** button cancels only the menu's preview.
 See the main README's [menu guide](../README.md#debug-menu).
 
 Call these from **client-only code on Minecraft's client thread**:

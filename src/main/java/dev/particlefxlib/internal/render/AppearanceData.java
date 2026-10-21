@@ -4,6 +4,11 @@ import dev.particlefxlib.api.style.ParticleAppearance;
 
 /** Packs appearance into unused light/overlay bits without changing the existing vertex formats. */
 public final class AppearanceData {
+    /** U carries a constant integer offset, leaving all seed/sharpness/light bits intact. */
+    public static float pixelizationOffset(float value) {
+        ParticleAppearance.checkedPixelization(value);
+        return value==0 ? 0 : Math.max(1,Math.round(value*64))*2f;
+    }
     public static int sharpnessCode(float sharpness) {
         ParticleAppearance.checkedSharpness(sharpness);
         // Zero retains the exact legacy vertex data. Other codes cover .25 to 4 logarithmically.

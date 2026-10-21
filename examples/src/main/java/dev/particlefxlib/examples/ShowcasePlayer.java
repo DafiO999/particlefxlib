@@ -35,6 +35,7 @@ public final class ShowcasePlayer implements AutoCloseable {
     private final ClientLevel level;
     private final Vec3 center,right,depth;
     private final Mode mode;
+    private final ShowcaseAppearance appearance;
     private final boolean tour;
     private Variant variant;
     private SimpleParticleCatalog.Variant simpleVariant;
@@ -63,8 +64,21 @@ public final class ShowcasePlayer implements AutoCloseable {
         return create(null,SIMPLE_VARIANTS[0],java.util.Objects.requireNonNull(mode),center,true);
     }
 
-    private ShowcasePlayer(Variant variant,SimpleParticleCatalog.Variant simpleVariant,Mode mode,Vec3 center,boolean tour) {
-        this.variant=variant;this.simpleVariant=simpleVariant;this.mode=mode;this.center=center;this.tour=tour;
+    public static ShowcasePlayer play(Variant variant,ShowcaseAppearance appearance,Vec3 center) {
+        return create(java.util.Objects.requireNonNull(variant),null,Mode.NORMAL,center,false,java.util.Objects.requireNonNull(appearance));
+    }
+    public static ShowcasePlayer tour(ShowcaseAppearance appearance,Vec3 center) {
+        return create(VARIANTS[0],null,Mode.NORMAL,center,true,java.util.Objects.requireNonNull(appearance));
+    }
+    public static ShowcasePlayer playSimple(SimpleParticleCatalog.Variant variant,ShowcaseAppearance appearance,Vec3 center) {
+        return create(null,java.util.Objects.requireNonNull(variant),Mode.NORMAL,center,false,java.util.Objects.requireNonNull(appearance));
+    }
+    public static ShowcasePlayer simpleTour(ShowcaseAppearance appearance,Vec3 center) {
+        return create(null,SIMPLE_VARIANTS[0],Mode.NORMAL,center,true,java.util.Objects.requireNonNull(appearance));
+    }
+
+    private ShowcasePlayer(Variant variant,SimpleParticleCatalog.Variant simpleVariant,Mode mode,Vec3 center,boolean tour,ShowcaseAppearance appearance) {
+        this.variant=variant;this.simpleVariant=simpleVariant;this.mode=mode;this.center=center;this.tour=tour;this.appearance=appearance;
         var mc=Minecraft.getInstance();level=mc.level;
         var look=mc.player==null ? new Vec3(0,0,-1) : mc.player.getLookAngle();
         var horizontal=new Vec3(-look.z,0,look.x).normalize();
@@ -77,9 +91,13 @@ public final class ShowcasePlayer implements AutoCloseable {
     }
 
     private static ShowcasePlayer create(Variant variant,SimpleParticleCatalog.Variant simpleVariant,Mode mode,Vec3 center,boolean tour) {
+        return create(variant,simpleVariant,mode,center,tour,null);
+    }
+
+    private static ShowcasePlayer create(Variant variant,SimpleParticleCatalog.Variant simpleVariant,Mode mode,Vec3 center,boolean tour,ShowcaseAppearance appearance) {
         java.util.Objects.requireNonNull(center,"center");
         if(!Double.isFinite(center.x+center.y+center.z))throw new IllegalArgumentException("Center must be finite");
-        var show=new ShowcasePlayer(variant,simpleVariant,mode,center,tour);
+        var show=new ShowcasePlayer(variant,simpleVariant,mode,center,tour,appearance);
         var mc=Minecraft.getInstance();
         int reserved=ACTIVE.stream().mapToInt(ShowcasePlayer::reservation).sum();
         if(mc.level==null || mc.player==null || SoftOrbParticle.sprites()==null
@@ -108,6 +126,7 @@ public final class ShowcasePlayer implements AutoCloseable {
     private int localAge() {return tour ? age%ShowcaseCatalog.SLOT : age;}
     private int columns() {return mode==null ? 3 : 1;}
     private Mode columnMode(int column) {return mode==null ? MODES[column] : mode;}
+    private OrbStyle styled(OrbStyle style) {return appearance==null ? style : appearance.apply(style);}
     private int reservation() {return (simpleVariant==null ? ShowcaseCatalog.MAX_PARTICLES : SimpleParticleCatalog.ROWS)*columns();}
 
     private void spawnParticles() {
@@ -158,7 +177,7 @@ public final class ShowcasePlayer implements AutoCloseable {
                     var sample=ShowcaseCatalog.sample(show.variant,i,time,ShowcaseCatalog.SEED);
                     var point=show.world(column,sample.position());
                     var pose=pose(event,point);
-                    var style=OrbStyle.DEFAULT.withSharpness(show.columnMode(column).sharpness).withOpacity(sample.opacity());
+                    var style=show.styled(OrbStyle.DEFAULT.withSharpness(show.columnMode(column).sharpness)).withOpacity(sample.opacity());
                     CastingOrbMaterial.draw(pose.last(),buffers,.3f,ShowcaseCatalog.color(show.variant,i),
                         ShowcaseCatalog.materialSeed(show.variant,i,ShowcaseCatalog.SEED),style);
                     casting=true;
@@ -187,7 +206,7 @@ public final class ShowcasePlayer implements AutoCloseable {
             super(owner.level,owner.center.x,owner.center.y,owner.center.z,0,0,0,sprites(),
                 SimpleParticleCatalog.materialSeed(owner.simpleVariant));
             this.owner=owner;this.column=column;this.row=row;lifetime=ShowcaseCatalog.DURATION;
-            style(SimpleParticleCatalog.style(owner.simpleVariant,owner.columnMode(column)));
+            style(owner.styled(SimpleParticleCatalog.style(owner.simpleVariant,owner.columnMode(column))));
             mistStyle(MistStyle.DEFAULT.withGrowth(1,1));
             int color=SimpleParticleCatalog.color(row);
             setColor((color>>16&255)/255f,(color>>8&255)/255f,(color&255)/255f);
@@ -208,7 +227,7 @@ public final class ShowcasePlayer implements AutoCloseable {
             super(owner.level,owner.center.x,owner.center.y,owner.center.z,0,0,0,sprites(),
                 ShowcaseCatalog.materialSeed(owner.variant,index,ShowcaseCatalog.SEED));
             this.owner=owner;this.column=column;this.index=index;lifetime=ShowcaseCatalog.DURATION;
-            style(ShowcaseCatalog.style(owner.variant,index,owner.columnMode(column)));
+            style(owner.styled(ShowcaseCatalog.style(owner.variant,index,owner.columnMode(column))));
             int color=ShowcaseCatalog.color(owner.variant,index);
             setColor((color>>16&255)/255f,(color>>8&255)/255f,(color&255)/255f);
             update();xo=x;yo=y;zo=z;

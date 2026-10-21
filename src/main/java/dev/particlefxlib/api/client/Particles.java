@@ -43,9 +43,16 @@ public final class Particles {
         public CloudBuilder spread(double speed) {motion=motion.withSpread(speed);return this;}
         /** Initial vertical drift in blocks/tick (-.25 to .25), added to velocity before drag/gravity. */
         public CloudBuilder rise(double speed) {motion=motion.withRise(speed);return this;}
+        /** Puff tint as 0xRRGGBB. */
         public CloudBuilder color(int rgb) {puff.color(rgb);return this;}
+        /** Per-puff opacity, 0 to 1. Overlapping puffs can make the cloud more opaque. */
         public CloudBuilder opacity(float opacity) {puff.opacity(opacity);return this;}
+        /** 0.25 to 4; 1 is original, smaller is softer, larger is sharper. */
         public CloudBuilder sharpness(float sharpness) {puff.sharpness(sharpness);return this;}
+        /** 0.25 to 4; 1 is original, smaller is sharper, larger is softer. Same scale as the debug menu. */
+        public CloudBuilder blur(float blur) {puff.blur(blur);return this;}
+        /** 0 to 4; 0 is smooth. Accepts named {@link dev.particlefxlib.api.style.Pixelization} values. */
+        public CloudBuilder pixelization(float value) {puff.pixelization(value);return this;}
         /** Lifetime in ticks (1 to 1200; 20 ticks = one second). */
         public CloudBuilder life(int ticks) {puff.life(ticks);return this;}
         public CloudBuilder velocity(Vec3 velocity) {puff.velocity(velocity);return this;}
@@ -73,7 +80,9 @@ public final class Particles {
         private boolean collision;
 
         private Builder(OrbStyle style) { this.style = Objects.requireNonNull(style); }
+        /** Particle tint as 0xRRGGBB. */
         public Builder color(int rgb) { color = rgb; return this; }
+        /** Half-width in blocks, positive; mist allows at most 1.5 before growth. */
         public Builder size(float halfSize) {
             if (!Float.isFinite(halfSize) || halfSize <= 0) throw new IllegalArgumentException("Size must be positive");
             if (style.shape() == OrbStyle.Shape.MIST && halfSize > 1.5f) {
@@ -81,10 +90,12 @@ public final class Particles {
             }
             size = halfSize; return this;
         }
+        /** Lifetime, 1 to 1200 ticks (20 ticks = one second). */
         public Builder life(int ticks) {
             if (ticks < 1 || ticks > 1200) throw new IllegalArgumentException("Lifetime must be 1 to 1200 ticks");
             life = ticks; return this;
         }
+        /** Initial velocity in blocks per tick. */
         public Builder velocity(Vec3 velocity) { this.velocity = finite(velocity); return this; }
         public Builder gravity(float gravity) {
             if (!Float.isFinite(gravity)) throw new IllegalArgumentException("Gravity must be finite");
@@ -96,8 +107,14 @@ public final class Particles {
         }
         public Builder colliding() { collision = true; return this; }
         public Builder trail(TrailStyle trail) { style = style.withTrail(trail); return this; }
+        /** Material opacity, 0 to 1, before the particle's lifetime fade. */
         public Builder opacity(float opacity) { style = style.withOpacity(opacity); return this; }
+        /** 0.25 to 4; 1 is original, smaller is softer, larger is sharper. Includes the wake. */
         public Builder sharpness(float sharpness) { style = style.withSharpness(sharpness); return this; }
+        /** 0.25 to 4; 1 is original, smaller is sharper, larger is softer. Replaces sharpness with 1/blur. */
+        public Builder blur(float blur) {style=style.withBlur(blur);return this;}
+        /** 0 to 4; 0 is smooth. Accepts named {@link dev.particlefxlib.api.style.Pixelization} values. */
+        public Builder pixelization(float value) {style=style.withPixelization(value);return this;}
         /** Configure growth and fading for individual mist puffs, clouds and mist bursts. */
         public Builder mistStyle(MistStyle profile) {mistStyle=Objects.requireNonNull(profile,"profile");return this;}
 

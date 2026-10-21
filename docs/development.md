@@ -9,7 +9,7 @@ this directory independently. No Witchcraft classes or assets are required.
 ```
 
 The normal JAR and sources JAR go into `build/libs/`. Publishing uses
-`dev.particlefxlib:particlefxlib:0.1.2`. No public Maven repository
+`dev.particlefxlib:particlefxlib:0.1.3`. No public Maven repository
 is configured. Code, examples and original library assets are licensed under MIT
 by BuildWithoutReason; see `../LICENSE`.
 

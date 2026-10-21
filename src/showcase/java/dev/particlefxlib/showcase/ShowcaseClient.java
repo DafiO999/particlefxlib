@@ -48,6 +48,9 @@ public final class ShowcaseClient {
         case "banner" -> List.of("banner");
         case "simple" -> List.of("simple");
         case "release" -> List.of("release");
+        case "pixelization" -> List.of("pixelization");
+        case "release-pixelization" -> List.of("release-pixelization");
+        case "appearance-menu" -> List.of("appearance-menu");
         case "gallery", "gallery-captures" -> List.of("gallery");
         default -> throw new IllegalArgumentException("Unknown particle showcase scene");
     };
@@ -93,6 +96,14 @@ public final class ShowcaseClient {
             mc.levelRenderer.allChanged();
         }
         mc.player.lookAt(EntityAnchorArgument.Anchor.EYES,CENTER);
+        if(SCENES.equals(List.of("appearance-menu"))) {
+            AppearanceMenuQa.tick(tick++-100,mc,CENTER);
+            return;
+        }
+        if(SCENES.equals(List.of("pixelization")) || SCENES.equals(List.of("release-pixelization"))) {
+            PixelizationExperiment.tick(tick++-100,mc,CENTER);
+            return;
+        }
         if(SCENES.equals(List.of("release"))) {
             ReleaseFeaturesCapture.tick(tick++-100,mc,CENTER);
             return;

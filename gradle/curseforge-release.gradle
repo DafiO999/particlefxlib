@@ -37,7 +37,7 @@ def verifyRelease = tasks.register('verifyRelease') {
             if (jar.entries().toList().any { it.name.startsWith('assets/particlefxlib/shaders/') &&
                 it.name.tokenize('/').last().startsWith('qa_') })
                 throw new GradleException('Do not ship frozen reference shaders in the mod JAR.')
-            for (def example : ['ShowcaseEffects', 'AuroraHelix', 'StellarBloom', 'SharpnessBloom', 'ShowcaseCatalog', 'SimpleParticleCatalog', 'ShowcasePlayer', 'ShowcaseDebug', 'ShowcaseDebugMenu', 'ExampleCommands']) {
+            for (def example : ['ShowcaseEffects', 'AuroraHelix', 'StellarBloom', 'SharpnessBloom', 'ShowcaseCatalog', 'SimpleParticleCatalog', 'ShowcaseAppearance', 'ShowcasePlayer', 'ShowcaseDebug', 'ShowcaseDebugMenu', 'ExampleCommands']) {
                 if (jar.getEntry("dev/particlefxlib/examples/${example}.class") == null ||
                     jar.getEntry("examples/src/main/java/dev/particlefxlib/examples/${example}.java") == null)
                     throw new GradleException("Main JAR must include callable and readable example: $example")
@@ -50,6 +50,9 @@ def verifyRelease = tasks.register('verifyRelease') {
                 jar.getEntry('dev/particlefxlib/api/style/MistStyle.class') == null ||
                 jar.getEntry('dev/particlefxlib/api/client/Particles$CloudBuilder.class') == null)
                 throw new GradleException('Main JAR must include the configurable mist API and its usage guide.')
+            if (jar.getEntry('docs/pixelization.md') == null ||
+                jar.getEntry('dev/particlefxlib/api/style/Pixelization.class') == null)
+                throw new GradleException('Main JAR must include the named pixel presets and their usage guide.')
         }
         new ZipFile(tasks.named('sourcesJar', Jar).get().archiveFile.get().asFile).withCloseable { jar ->
             if (jar.getEntry('examples/src/main/java/dev/particlefxlib/examples/ShowcaseEffects.java') == null ||
@@ -91,7 +94,8 @@ def prepare = tasks.register('prepareCurseForgeRelease', Copy) {
     inputs.file('curseforge/media/showcase-banner.gif')
     doLast {
         def screenshots = ['01-celestial-engine.png','02-aurora-helix.png','03-stellar-bloom.png',
-            '04-colored-mist.png','05-sharpness-comparison.png','06-sharpness-bloom.png']
+            '04-colored-mist.png','05-sharpness-comparison.png','06-sharpness-bloom.png','07-pixelization.png']
+        def featuredScreenshots = ['07-pixelization.png']
         for (def name : screenshots)
             if (!file("curseforge/screenshots/$name").isFile()) throw new GradleException("Missing native screenshot: $name")
         for (def name : screenshots.drop(3)) {
@@ -118,7 +122,7 @@ def prepare = tasks.register('prepareCurseForgeRelease', Copy) {
             mainFile:"files/${tasks.named('jar').get().archiveFile.get().asFile.name}",
             sourceFile:"files/${tasks.named('sourcesJar').get().archiveFile.get().asFile.name}",
             examplesFile:"files/${tasks.named('examplesZip').get().archiveFile.get().asFile.name}",
-            featuredScreenshots:screenshots.drop(3).collect { "screenshots/$it" },
+            featuredScreenshots:featuredScreenshots.collect { "screenshots/$it" },
             summary:file('curseforge/summary.txt').text.trim(),
             screenshotSource:'Native Minecraft captures on isolated WSL2 Xvfb, same observatory/camera/lighting, no UI or labels; new upload copies resized to 848x477 with 1280x720 originals included; banner panels cropped, resized and arranged; no shader pack.',
             files:assets.collect { asset ->

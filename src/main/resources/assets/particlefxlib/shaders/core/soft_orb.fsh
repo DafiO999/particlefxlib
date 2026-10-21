@@ -4,6 +4,7 @@
 #moj_import <particlefxlib:orb_flow.glsl>
 #moj_import <particlefxlib:orb_shapes.glsl>
 #moj_import <particlefxlib:orb_sharpness.glsl>
+#moj_import <particlefxlib:orb_pixelization.glsl>
 
 uniform sampler2D Sampler0;
 uniform vec4 ColorModulator;
@@ -33,6 +34,7 @@ flat in vec2 flowStyle;
 flat in int orbShape;
 flat in float edgeSharpness;
 flat in vec4 mistState;
+flat in float pixelization;
 out vec4 fragColor;
 
 vec4 frontColors[5];
@@ -54,23 +56,29 @@ void frontLayer(vec4 color, float depth) {
 
 void main() {
     vec4 color;
+    vec2 uv = orb_pixel_uv(texCoord0, pixelization);
     if (orbShape > 0) {
-        color = orb_shape(texCoord0, vertexColor.rgb, orbShape, mistState);
+        color = orb_shape(uv, vertexColor.rgb, orbShape, mistState);
     } else if (flowStyle.x >= 0.0) {
         float phase = flowStyle.x*6.2831853072;
         float time = GameTime*1507.9644737+phase;
-        OrbFlow flow = orb_flow((texCoord0-0.5)*5.4,time,GameTime*376.9911184+phase,0.05+0.20*flowStyle.y);
+        OrbFlow flow = orb_flow((uv-0.5)*5.4,time,GameTime*376.9911184+phase,0.05+0.20*flowStyle.y);
         vec2 profileUv = mix(OrbSpriteBounds.xy,OrbSpriteBounds.zw,vec2(0.5+orb_profile(flow),0.5));
         vec3 milk = texture(Sampler0,profileUv).rgb;
         color = vec4(orb_flow_color(milk,vertexColor.rgb,flow),orb_opacity(flow));
     } else if (flowStyle.x < -1.5) {
         // A continuous Gaussian cross-section keeps long wakes wispy rather
         // than turning their bright centers into solid, hard-edged ribbons.
-        float crossSection = abs(texCoord0.x*2.0-1.0);
+        float crossSection = abs(uv.x*2.0-1.0);
         float feather = exp(-5.5*crossSection*crossSection)*(1.0-smoothstep(0.72,1.0,crossSection));
         color = vec4(mix(vec3(1.0),vertexColor.rgb,0.65),feather);
     } else {
-        color = texture(Sampler0, texCoord0);
+        vec2 atlasUv = texCoord0;
+        if (pixelization > 0.0) {
+            vec2 localUv = (texCoord0 - OrbSpriteBounds.xy) / (OrbSpriteBounds.zw - OrbSpriteBounds.xy);
+            atlasUv = mix(OrbSpriteBounds.xy, OrbSpriteBounds.zw, orb_pixel_uv(localUv, pixelization));
+        }
+        color = texture(Sampler0, atlasUv);
     // Match the large orbs: a milky core with the quality tint strongest at the soft edge.
     float tint = 0.18 + 0.82 * (1.0 - smoothstep(0.55, 0.98, color.a));
     color.rgb *= mix(vec3(1.0), vertexColor.rgb, tint);

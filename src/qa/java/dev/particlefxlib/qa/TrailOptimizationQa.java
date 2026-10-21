@@ -26,6 +26,17 @@ final class TrailOptimizationQa {
                 }
         }
         benchmark(history(15,0));
+        var smooth=vertices(true,history(15,0),new Vec3(0,0,10),.5f,1.6f,1,0);
+        var pixel=vertices(true,history(15,0),new Vec3(0,0,10),.5f,1.6f,1,1);
+        var a=java.nio.ByteBuffer.wrap(smooth).order(java.nio.ByteOrder.nativeOrder());
+        var b=java.nio.ByteBuffer.wrap(pixel).order(java.nio.ByteOrder.nativeOrder());
+        int stride=DefaultVertexFormat.PARTICLE.getVertexSize(),uv=DefaultVertexFormat.PARTICLE.getOffset(VertexFormatElement.UV0);
+        require(smooth.length>0 && smooth.length==pixel.length,"Pixelized wake geometry missing");
+        for(int at=uv;at<pixel.length;at+=stride) {
+            require(b.getFloat(at)==a.getFloat(at)+128,"Pixelized wake UV not encoded");
+            b.putFloat(at,a.getFloat(at));
+        }
+        require(Arrays.equals(smooth,pixel),"Pixelization changed wake positions, alpha, UV V or light data");
         LogUtils.getLogger().info("PARTICLE TRAIL OPTIMIZATION QA PASS: {} byte-identical original/optimized meshes, curves, vertical/eye-aligned paths, stationary history, reversals, three lengths/tapers/sharpness modes and four partial ticks",comparisons);
     }
 
@@ -42,9 +53,13 @@ final class TrailOptimizationQa {
     }
 
     private static byte[] vertices(boolean optimized,OrbTrail history,Vec3 eye,float partial,float taper,float sharpness) {
+        return vertices(optimized,history,eye,partial,taper,sharpness,0);
+    }
+    private static byte[] vertices(boolean optimized,OrbTrail history,Vec3 eye,float partial,float taper,float sharpness,float pixelization) {
         try(var memory=new ByteBufferBuilder(4096)) {
             var vertices=new BufferBuilder(memory,VertexFormat.Mode.QUADS,DefaultVertexFormat.PARTICLE);
-            boolean drawn=draw(optimized,vertices,history,eye,partial,taper,sharpness);
+            boolean drawn=pixelization==0 ? draw(optimized,vertices,history,eye,partial,taper,sharpness)
+                : SoftSpellPaths.trail(vertices,eye,history,partial,.09f,0x77DDFF,.32f,12,taper,sharpness,pixelization);
             try(var mesh=vertices.build()) {
                 if(mesh==null) {require(!drawn,"Missing trail mesh");return new byte[0];}
                 require(drawn,"Unexpected trail mesh");var buffer=mesh.vertexBuffer();var bytes=new byte[buffer.remaining()];buffer.get(bytes);return bytes;

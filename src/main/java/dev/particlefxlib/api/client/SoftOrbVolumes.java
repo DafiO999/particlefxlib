@@ -17,26 +17,27 @@ public final class SoftOrbVolumes {
         int metadata=AppearanceData.pack(0,16384+OrbStyle.Shape.GLOW.code()*256,
             AppearanceData.sharpnessCode(style.sharpness()));
         var relative=base.subtract(eye);
+        float pixelOffset=AppearanceData.pixelizationOffset(style.pixelization());
         for(var patch:reduced?REDUCED:FULL) {
             // Draw the visible shell once, avoiding bright overlaps from its rear surface.
             if(-patch.normal.dot(relative)<=radius)continue;
-            vertex(vertices,relative,patch.a,radius,color,opacity*style.opacity(),metadata);
-            vertex(vertices,relative,patch.b,radius,color,opacity*style.opacity(),metadata);
-            vertex(vertices,relative,patch.c,radius,color,opacity*style.opacity(),metadata);
-            vertex(vertices,relative,patch.d,radius,color,opacity*style.opacity(),metadata);
+            vertex(vertices,relative,patch.a,radius,color,opacity*style.opacity(),metadata,pixelOffset);
+            vertex(vertices,relative,patch.b,radius,color,opacity*style.opacity(),metadata,pixelOffset);
+            vertex(vertices,relative,patch.c,radius,color,opacity*style.opacity(),metadata,pixelOffset);
+            vertex(vertices,relative,patch.d,radius,color,opacity*style.opacity(),metadata,pixelOffset);
         }
         return true;
     }
 
     private static void vertex(VertexConsumer vertices,Vec3 base,Vec3 normal,float radius,
-                               int color,float opacity,int metadata) {
+                               int color,float opacity,int metadata,float pixelOffset) {
         double x=base.x+normal.x*radius,y=base.y+normal.y*radius,z=base.z+normal.z*radius;
         double distance=Math.sqrt(x*x+y*y+z*z);
         double facing=Math.max(0,-(normal.x*x+normal.y*y+normal.z*z)/Math.max(.001,distance));
         // Use the same sharp orb material at the silhouette, with a smooth orange interior.
         double rim=1-Math.clamp(facing/.20,0,1),profile=.24+.35*rim*rim;
         float heat=(float)Math.min(1,.84+.12*normal.y+.06*facing);
-        vertices.addVertex((float)x,(float)y,(float)z).setUv((float)(.5+profile*.5),.5f)
+        vertices.addVertex((float)x,(float)y,(float)z).setUv(pixelOffset+(float)(.5+profile*.5),.5f)
             .setColor((color>>16&255)/255f*heat,(color>>8&255)/255f*heat,(color&255)/255f*heat,opacity)
             .setLight(metadata);
     }

@@ -40,7 +40,7 @@ final class SimpleParticlesClientQa {
                 if(find(menu,VARIANTS[0].title)!=null) {
                     if(simpleAt<0)simpleAt=frame;
                     if(!simpleCaptured && frame>=simpleAt+8) {
-                        require(menu.children().stream().filter(Button.class::isInstance).count()==19,"Simple menu layout incomplete");
+                        require(menu.children().stream().filter(Button.class::isInstance).count()==15,"Simple menu layout incomplete");
                         for(var variant:VARIANTS)button(menu,variant.title);
                         capture(mc,"particle-simple-menu.png");
                         logPoint(mc,button(menu,text("play")),"SIMPLE MENU QA CAPTURE: click Play");simpleCaptured=true;
@@ -48,7 +48,7 @@ final class SimpleParticlesClientQa {
                 } else {
                     if(animationsAt<0)animationsAt=frame;
                     if(!animationsCaptured && frame>=animationsAt+8) {
-                        require(menu.children().stream().filter(Button.class::isInstance).count()==22,"Animation menu layout incomplete");
+                        require(menu.children().stream().filter(Button.class::isInstance).count()==18,"Animation menu layout incomplete");
                         for(var variant:ShowcaseCatalog.Variant.values())button(menu,variant.title);
                         capture(mc,"particle-debug-menu.png");
                         logPoint(mc,button(menu,text("simple")),"SIMPLE MENU QA NAV: click Simple Particles");animationsCaptured=true;
@@ -58,7 +58,7 @@ final class SimpleParticlesClientQa {
             if(simpleCaptured && mc.screen==null && ShowcaseDebug.isPlaying())autoStart=frame+10;
             return;
         }
-        if(frame==autoStart-5)require(particles(mc).size()==9,"Real Play must show a nine-cell comparison");
+        if(frame==autoStart-5)require(particles(mc).size()==3,"Real Play must show the three size/color rows");
         if(frame==autoStart-2)stop(mc);
         frame-=autoStart;if(frame<0)return;
         if(frame<END) {
@@ -123,7 +123,8 @@ final class SimpleParticlesClientQa {
     private static void start(Minecraft mc,Variant variant,Mode mode,boolean all) {
         mc.setScreen(new ShowcaseDebugMenu());var menu=(ShowcaseDebugMenu)mc.screen;
         if(find(menu,VARIANTS[0].title)==null) {press(menu,text("simple"));menu=(ShowcaseDebugMenu)mc.screen;}
-        press(menu,variant.title);press(menu,text(mode==null ? "compare" : mode.id));press(menu,text(all ? "all" : "play"));
+        press(menu,variant.title);mc.screen.onClose();
+        require(ShowcaseDebug.playSimple(variant,mode,all)==null,"Legacy simple comparison API failed");
         require(mc.screen==null && ShowcaseDebug.isPlaying(),"Simple menu Play failed");
     }
     private static void stop(Minecraft mc) {mc.setScreen(new ShowcaseDebugMenu());press((ShowcaseDebugMenu)mc.screen,text("stop"));mc.screen.onClose();}

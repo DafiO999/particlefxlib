@@ -28,8 +28,13 @@ public final class SoftSpellPaths {
     }
     public static boolean trail(VertexConsumer vertices, Vec3 eye, OrbTrail history, float partial,
                          float width, int color, float opacity, float ticks, float taper, float sharpness) {
+        return trail(vertices,eye,history,partial,width,color,opacity,ticks,taper,sharpness,0);
+    }
+    public static boolean trail(VertexConsumer vertices, Vec3 eye, OrbTrail history, float partial,
+                         float width, int color, float opacity, float ticks, float taper, float sharpness,float pixelization) {
         if (opacity<=.001f || width<=0 || ticks<=0 || history.size()<3 || !history.hasMotion() || SoftOrbParticle.sprites()==null) return false;
         int metadata=AppearanceData.pack(0,1024,AppearanceData.sharpnessCode(sharpness));
+        float pixelOffset=AppearanceData.pixelizationOffset(pixelization);
         final int count=16;
         double span=Math.min(ticks,history.size()-2+partial);
         // Primitive staging keeps this call reentrant without allocating a graph
@@ -58,10 +63,10 @@ public final class SoftSpellPaths {
             int a=i*3,b=a+3;
             double ax=points[a]-eye.x,ay=points[a+1]-eye.y,az=points[a+2]-eye.z;
             double bx=points[b]-eye.x,by=points[b+1]-eye.y,bz=points[b+2]-eye.z;
-            trailVertex(vertices,ax-edges[a],ay-edges[a+1],az-edges[a+2],0,color,alphas[i],metadata);
-            trailVertex(vertices,ax+edges[a],ay+edges[a+1],az+edges[a+2],1,color,alphas[i],metadata);
-            trailVertex(vertices,bx+edges[b],by+edges[b+1],bz+edges[b+2],1,color,alphas[i+1],metadata);
-            trailVertex(vertices,bx-edges[b],by-edges[b+1],bz-edges[b+2],0,color,alphas[i+1],metadata);
+            trailVertex(vertices,ax-edges[a],ay-edges[a+1],az-edges[a+2],pixelOffset,color,alphas[i],metadata);
+            trailVertex(vertices,ax+edges[a],ay+edges[a+1],az+edges[a+2],pixelOffset+1,color,alphas[i],metadata);
+            trailVertex(vertices,bx+edges[b],by+edges[b+1],bz+edges[b+2],pixelOffset+1,color,alphas[i+1],metadata);
+            trailVertex(vertices,bx-edges[b],by-edges[b+1],bz-edges[b+2],pixelOffset,color,alphas[i+1],metadata);
         }
         trailDraws++;
         return true;
@@ -93,8 +98,13 @@ public final class SoftSpellPaths {
 
     public static void path(VertexConsumer vertices, Vec3 eye, List<Vec3> points, float width,
                      int color, float opacity, boolean closed, float sharpness) {
+        path(vertices,eye,points,width,color,opacity,closed,sharpness,0);
+    }
+    public static void path(VertexConsumer vertices, Vec3 eye, List<Vec3> points, float width,
+                     int color, float opacity, boolean closed, float sharpness,float pixelization) {
         int metadata=AppearanceData.pack(LightTexture.FULL_BRIGHT&65535,LightTexture.FULL_BRIGHT>>>16,
             AppearanceData.sharpnessCode(sharpness));
+        float pixelOffset=AppearanceData.pixelizationOffset(pixelization);
         var sprites = SoftOrbParticle.sprites();
         if (sprites == null || points.size() < 2 || opacity <= 0) return;
         var sprite = sprites.get(0, 1);
@@ -114,10 +124,10 @@ public final class SoftSpellPaths {
             Vec3 a = points.get(i).subtract(eye), b = points.get(next).subtract(eye);
             float alphaA = opacity * (closed ? 1 : Math.min(1, Math.min(i, count - 1 - i) / 2f));
             float alphaB = opacity * (closed ? 1 : Math.min(1, Math.min(next, count - 1 - next) / 2f));
-            vertex(vertices, a.subtract(edges[i]), sprite.getU0(), middleV, color, alphaA, metadata);
-            vertex(vertices, a.add(edges[i]), sprite.getU1(), middleV, color, alphaA, metadata);
-            vertex(vertices, b.add(edges[next]), sprite.getU1(), middleV, color, alphaB, metadata);
-            vertex(vertices, b.subtract(edges[next]), sprite.getU0(), middleV, color, alphaB, metadata);
+            vertex(vertices, a.subtract(edges[i]), pixelOffset+sprite.getU0(), middleV, color, alphaA, metadata);
+            vertex(vertices, a.add(edges[i]), pixelOffset+sprite.getU1(), middleV, color, alphaA, metadata);
+            vertex(vertices, b.add(edges[next]), pixelOffset+sprite.getU1(), middleV, color, alphaB, metadata);
+            vertex(vertices, b.subtract(edges[next]), pixelOffset+sprite.getU0(), middleV, color, alphaB, metadata);
         }
     }
 

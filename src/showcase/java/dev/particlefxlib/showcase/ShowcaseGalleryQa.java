@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.ClientCommandHandler;
 import net.neoforged.neoforge.client.ClientCommandSourceStack;
 
-/** Real menu/Play input, then every menu selection and equal-motion comparison. */
+/** Real menu/Play input, then legacy API modes and equal-motion comparisons. */
 final class ShowcaseGalleryQa {
     private static final Variant[] VARIANTS=Variant.values();
     private static final int TEST_SLOT=86,GALLERY_END=VARIANTS.length*TEST_SLOT;
@@ -41,7 +41,8 @@ final class ShowcaseGalleryQa {
             if(mc.screen instanceof ShowcaseDebugMenu menu) {
                 if(menuAt<0)menuAt=frame;
                 if(!menuCaptured && frame>=menuAt+8) {
-                    require(menu.children().stream().filter(Button.class::isInstance).count()==22,"Menu must expose 2 categories, 12 animations, 4 views and 4 actions");
+                    require(menu.children().stream().filter(Button.class::isInstance).count()==18,"Menu must expose 2 categories, 12 animations and 4 actions");
+                    require(menu.children().stream().filter(net.minecraft.client.gui.components.AbstractSliderButton.class::isInstance).count()==2,"Menu must expose Blur and Pixel sliders");
                     for(var variant:VARIANTS)button(menu,variant.title);
                     var play=button(menu,text("play"));double scale=mc.getWindow().getGuiScale();
                     Screenshot.grab(mc.gameDirectory,"particle-debug-menu.png",mc.getMainRenderTarget(),message -> {});
@@ -53,7 +54,7 @@ final class ShowcaseGalleryQa {
             if(menuCaptured && mc.screen==null && ShowcaseDebug.isPlaying())autoStart=frame+12;
             return;
         }
-        if(frame==autoStart-8)require(nativeParticles(mc).size()==VARIANTS[0].count*3,"Real Play must default to a three-mode comparison");
+        if(frame==autoStart-8)require(nativeParticles(mc).size()==VARIANTS[0].count,"Real Play must default to an original smooth preview");
         if(frame==autoStart-3) {
             stop(mc);
             try {
@@ -127,8 +128,8 @@ final class ShowcaseGalleryQa {
     }
 
     private static void start(Minecraft mc,Variant variant,Mode mode,boolean all) {
-        mc.setScreen(new ShowcaseDebugMenu());var menu=(ShowcaseDebugMenu)mc.screen;
-        press(menu,variant.title);press(menu,text(mode==null ? "compare" : mode.id));press(menu,text(all ? "all" : "play"));
+        mc.setScreen(null);
+        require(ShowcaseDebug.play(variant,mode,all)==null,"Legacy comparison API failed");
         require(mc.screen==null && ShowcaseDebug.isPlaying(),"Menu Play failed for "+variant.id);
     }
     private static void stop(Minecraft mc) {

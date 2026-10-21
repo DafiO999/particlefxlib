@@ -80,7 +80,7 @@ public final class CastingOrbTrails {
             if(wake.entity.position().distanceToSqr(eye)>64*64)continue;
             SoftSpellPaths.trail(vertices,eye,wake.history,wake.seen==now ? partial : 1,
                 wake.size*wake.style.width(),wake.color,wake.style.opacity()*fade*fade,
-                wake.style.ticks(),wake.style.taper(),wake.style.sharpness());
+                wake.style.ticks(),wake.style.taper(),wake.style.sharpness(),wake.style.pixelization());
         }
         var mesh=vertices.build();if(mesh!=null)BufferUploader.drawWithShader(mesh);
     }

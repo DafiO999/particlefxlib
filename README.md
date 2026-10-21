@@ -1,7 +1,7 @@
 # ParticleFXLib
 
 Mod ID: `particlefxlib`. Java API: `dev.particlefxlib.api`. Maven coordinates:
-`dev.particlefxlib:particlefxlib:0.1.2`.
+`dev.particlefxlib:particlefxlib:0.1.3`.
 
 A particle library for **Minecraft 1.21.1, NeoForge 21.1.256 and Java 21**.
 It provides soft orbs, glows, rings, sparks, continuous trails and timed effects.
@@ -15,13 +15,13 @@ is preserved in [examples](examples/README.md).
 ## Install
 
 Run `./gradlew build` or `.\gradlew.bat build` in this directory. Put
-`build/libs/particlefxlib-0.1.2.jar` in `mods/` on the client and server.
+`build/libs/particlefxlib-0.1.3.jar` in `mods/` on the client and server.
 
 For another mod project, run `publishToMavenLocal`, add `mavenLocal()` to its
 repositories and add this dependency:
 
 ```groovy
-implementation 'dev.particlefxlib:particlefxlib:0.1.2'
+implementation 'dev.particlefxlib:particlefxlib:0.1.3'
 ```
 
 Declare the runtime dependency in that mod's `neoforge.mods.toml` too:
@@ -30,7 +30,7 @@ Declare the runtime dependency in that mod's `neoforge.mods.toml` too:
 [[dependencies.your_mod_id]]
 modId="particlefxlib"
 type="required"
-versionRange="[0.1.2,0.2)"
+versionRange="[0.1.3,0.2)"
 ordering="AFTER"
 side="BOTH"
 ```
@@ -43,7 +43,7 @@ The main JAR is enough for compilation and runtime in a matching NeoForge/Java 2
 development project. Put it in that project's `libs/` directory and add:
 
 ```groovy
-implementation files('libs/particlefxlib-0.1.2.jar')
+implementation files('libs/particlefxlib-0.1.3.jar')
 ```
 
 Keep the required runtime dependency declaration shown above. Uploading to
@@ -62,17 +62,16 @@ The debug menu key is **unassigned by default**. Assign it under
 **Options > Controls > Key Binds > ParticleFXLib**, or use `/particlefx` in a world
 to open the vanilla-style menu. Animation selection and playback use its buttons.
 
-Choose **Animations** for the **12 animations**, then **Compare**, **Soft 0.5**,
-**Original 1**, or **Sharp 3**, then press **Play**. Compare is the default and
-always places soft/original/sharp left to right, with identical motion, timing,
-color, size, count and material seeds. The same four views work for every theme.
-**Play All** tours all twelve using the selected view. **Stop** cancels the menu's
-preview. There are no text labels over the animations.
+Choose **Animations** for the **12 animations**, adjust **Blur** and **Pixel**,
+then press **Play**. Blur ranges from **0.25** (sharp) to **4** (soft); **1** keeps
+the original look. Pixel ranges from **0** (smooth) to **4** (very coarse).
+Defaults are Blur **1**, Pixel **0**. The settings are remembered between previews
+and apply to **Play All** too. **Stop** cancels the menu's preview. There are no
+text labels over the animations, and global engine settings stay unchanged.
 
 The separate **Simple Particles** category has nine basic material/motion presets.
-Its **Compare** view shows nine particles: soft/original/sharp across the columns,
-and small cyan/medium violet/large gold down the rows. Single modes retain the
-three size/color rows. See the [simple-particle guide](docs/simple-particles.md).
+Each shows three size/color rows: small cyan, medium violet and large gold, all
+using the sliders. See the [simple-particle guide](docs/simple-particles.md).
 
 Look into open space before playing: every preview is centered 13 blocks along
 your view. Previews run locally, need no operator permission or server support,
@@ -120,17 +119,34 @@ without changing the original. Continuous trails add geometry, not particles.
 
 ## Optional sharpness
 
+Use **blur** to match the debug menu, or **sharpness** if that reads better for
+your effect. Both control the same material profile; the last call wins.
+
+| Option | Default | Range | Meaning |
+| --- | ---: | --- | --- |
+| `blur(value)` / `withBlur(value)` | 1 | .25–4 | Lower is sharper; higher is softer |
+| `sharpness(value)` / `withSharpness(value)` | 1 | .25–4 | Lower is softer; higher is sharper |
+| `pixelization(value)` / `withPixelization(value)` | 0 | 0–4 | Smooth at 0; larger values make bigger pixels |
+
+For example, create a soft, Minecraft-like cloud without converting slider values:
+
+```java
+import dev.particlefxlib.api.client.Particles;
+import dev.particlefxlib.api.style.Pixelization;
+
+Particles.cloud().color(0xBDA0E0).blur(1.5f)
+    .pixelization(Pixelization.MINECRAFT).spawn(position);
+```
+
+Use builder methods for individual particles/clouds and immutable `with...`
+methods for reusable styles/effects. These local options work independently for
+different effects. Rendering calls belong in client-only code on the client thread.
+
 The current look remains the default: sharpness `1`. Values below `1` soften the
 profile; values above `1` make edges and inner details crisper. The range is
 `0.25` to `4` for both engine and local settings.
 
 ```java
-import dev.particlefxlib.api.style.ParticleAppearance;
-
-// Engine-wide multiplier, including already active particles and legacy calls.
-ParticleAppearance.setSharpness(1.5f);
-ParticleAppearance.setSharpness(1); // Restore the original engine setting.
-
 // Different looks can coexist in the same render batch.
 Particles.orb().sharpness(2).color(0x85FFE6).spawn(position);
 Particles.mist().sharpness(.5f).color(0xBDA0E0).cloud(position);
@@ -138,7 +154,14 @@ OrbAnimationEngine.play(OrbEffects.vortex(0x85FFE6).withSharpness(2), position);
 
 var crisp = OrbStyle.GLOW.withSharpness(2);
 var softWake = TrailStyle.RIBBON.withSharpness(.5f);
+var softMist = OrbStyle.MIST.withBlur(2);
+var softEffect = OrbEffects.vortex(0xBDA0E0).withBlur(2);
 ```
+
+Only use `ParticleAppearance.setBlur(...)` or `setSharpness(...)` when you intend
+to change the whole engine, including other mods' particles. These live settings
+also affect existing particles. Set either to `1` to restore the original global
+profile; local styles still apply.
 
 Engine sharpness affects flowing orbs, glows, rings, sparks, mist, mote/recovery
 particles, casting-orb materials, motion wakes and custom spell paths. Local
@@ -156,6 +179,28 @@ its guide includes a GIF captured from Minecraft and reproduction commands.
 Sharpness changes only the material's alpha profile, before lifetime fading and
 authored opacity. It preserves color, motion, timing and particle budgets, adds
 no textures or render passes, and bypasses the contrast calculation at `1`.
+
+## Optional pixelization
+
+Add `.pixelization(1)` to a particle or cloud builder for a Minecraft-like
+16-texel material. `0` preserves smooth rendering, `.5` is finer, and `2` is
+coarser. Sharpness remains independent:
+
+```java
+Particles.cloud().pixelization(1).color(0xA98BDD).spawn(position);
+Particles.orb().pixelization(1).sharpness(1.5f).spawn(position);
+```
+
+For readable presets, pass `Pixelization.SMOOTH`, `FINE`, `MINECRAFT`, `COARSE`,
+or `VERY_COARSE` to the same methods. Intermediate numeric strengths also work.
+`ParticleAppearance.setPixelization(...)` sets a live engine-wide minimum,
+including other mods; `0` removes that override.
+
+The [pixelization guide](docs/pixelization.md) covers styles, effects, trails and
+the native experiment. The comparison below uses smooth, fine, standard and
+coarse columns, with identical sizes, colors and seeds.
+
+![Smooth, fine, standard and coarse particle materials in the observatory](docs/media/pixelization-materials.png)
 
 ## Mist, smoke and splashes
 
@@ -184,7 +229,7 @@ The material keeps the library's soft, lightly pearlescent tint without a bright
 orb core. Both light colors and dark smoke colors are supported.
 
 The cloud builder also exposes `stretch`, `spread`, `rise`, `velocity`, `gravity`,
-`friction`, `sharpness`, collision and optional repeatable layout seeds. Existing
+`friction`, `blur` (or `sharpness`), `pixelization`, collision and optional repeatable layout seeds. Existing
 `Particles.mist().cloud(...)` calls keep their original behavior. Individual puffs
 and bursts accept `.mistStyle(MistStyle.DEFAULT.withGrowth(1, 1))` for a fixed size
 or a custom growth/fade profile. See [all cloud options and examples](docs/mist-clouds.md).

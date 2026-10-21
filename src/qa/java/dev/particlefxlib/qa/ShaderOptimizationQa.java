@@ -60,6 +60,7 @@ final class ShaderOptimizationQa {
                     if(!casting)try(var mist=mesh(false,true)) {
                         benchmark(mc,target,reference,optimized,mist);
                     }
+                    checkPixelization(mc,target,optimized,casting);
                 }
             }
             var path=mc.gameDirectory.toPath().resolve("screenshots/particle-optimization-comparison.png");
@@ -77,7 +78,11 @@ final class ShaderOptimizationQa {
     }
 
     private static NativeImage draw(Minecraft mc,TextureTarget target,ShaderInstance shader,VertexBuffer mesh,float time,float sharpness) {
+        return draw(mc,target,shader,mesh,time,sharpness,0);
+    }
+    private static NativeImage draw(Minecraft mc,TextureTarget target,ShaderInstance shader,VertexBuffer mesh,float time,float sharpness,float pixelization) {
         target.clear(Minecraft.ON_OSX);target.bindWrite(true);configure(mc,shader,time,sharpness);
+        var pixel=shader.getUniform("Pixelization");if(pixel!=null)pixel.set(pixelization);
         mesh.bind();shader.apply();mesh.draw();shader.clear();
         return Screenshot.takeScreenshot(target);
     }
@@ -101,17 +106,30 @@ final class ShaderOptimizationQa {
     }
 
     private static VertexBuffer mesh(boolean casting,boolean mistOnly) {
+        return mesh(casting,mistOnly,0);
+    }
+    private static VertexBuffer mesh(boolean casting,boolean mistOnly,float pixelization) {
+        return mesh(casting,mistOnly,pixelization,false);
+    }
+    private static VertexBuffer mesh(boolean casting,boolean mistOnly,float pixelization,boolean includePaths) {
         var builder=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,
             casting ? DefaultVertexFormat.NEW_ENTITY : DefaultVertexFormat.PARTICLE);
-        for(int row=0;row<5;row++)for(int column=0;column<3;column++) {
+        int rows=includePaths && !casting ? 7 : 5;
+        for(int row=0;row<rows;row++)for(int column=0;column<3;column++) {
             int shape=mistOnly ? 4 : row,seed=138+row*743;
             int code=AppearanceData.sharpnessCode(new float[]{.5f,1,3}[column]);
-            int metadata=AppearanceData.pack(seed,16384+shape*256+255,code);
+            int material=row==5 ? 1024 : row==6 ? 240 : 16384+shape*256+255;
+            int metadata=AppearanceData.pack(seed,material,code);
             float left=-1+column*2/3f+.025f,right=-1+(column+1)*2/3f-.025f;
-            float top=1-row*.4f-.025f,bottom=1-(row+1)*.4f+.025f;
+            float top=1-row*2f/rows-.025f,bottom=1-(row+1)*2f/rows+.025f;
             for(int corner=0;corner<4;corner++) {
                 float x=corner==0 || corner==3 ? left : right,y=corner<2 ? bottom : top;
-                var vertex=builder.addVertex(x,y,0).setUv(corner==0 || corner==3 ? 0 : 1,corner<2 ? 1 : 0)
+                float u=corner==0 || corner==3 ? 0 : 1,v=corner<2 ? 1 : 0;
+                if(row==6) {
+                    var sprite=dev.particlefxlib.api.client.SoftOrbParticle.sprites().get(0,1);
+                    u=corner==0 || corner==3 ? sprite.getU0() : sprite.getU1();v=(sprite.getV0()+sprite.getV1())*.5f;
+                }
+                var vertex=builder.addVertex(x,y,0).setUv(AppearanceData.pixelizationOffset(pixelization)+u,v)
                     .setColor(.42f,.76f,.89f,.65f);
                 if(casting)vertex.setOverlay(metadata).setLight(0xF000F0).setNormal(0,0,1);
                 else vertex.setLight(metadata);
@@ -141,5 +159,20 @@ final class ShaderOptimizationQa {
         } finally {GL15.glDeleteQueries(query);shader.clear();}
     }
     private static ResourceLocation id(String name) {return ResourceLocation.fromNamespaceAndPath("particlefxlib",name);}
+    private static void checkPixelization(Minecraft mc,TextureTarget target,ShaderInstance shader,boolean casting) {
+        try(var smoothMesh=mesh(casting,false,0,true);var smooth=draw(mc,target,shader,smoothMesh,.351f,1)) {
+            for(float value:new float[]{.001f,.13f,.5f,1,2,4})try(var localMesh=mesh(casting,false,value,true);
+                    var local=draw(mc,target,shader,localMesh,.351f,1);
+                    var global=draw(mc,target,shader,smoothMesh,.351f,1,value)) {
+                int changed=0;
+                for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++) {
+                    require(local.getPixelRGBA(x,y)==global.getPixelRGBA(x,y),"Local/global pixelization mismatch: "+value+", casting="+casting);
+                    if(local.getPixelRGBA(x,y)!=smooth.getPixelRGBA(x,y))changed++;
+                }
+                require(changed>1000,"Pixelization had no visible effect: "+value+", casting="+casting);
+            }
+            LogUtils.getLogger().info("PIXELIZATION GPU QA PASS: {} shader, 6 strengths, pixel-identical local/global settings; all change the smooth image",casting ? "casting" : "native");
+        }
+    }
     private static void require(boolean condition,String message) {if(!condition)throw new IllegalStateException("PARTICLE OPTIMIZATION QA FAIL: "+message);}
 }

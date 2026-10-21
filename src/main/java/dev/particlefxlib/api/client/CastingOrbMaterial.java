@@ -54,14 +54,18 @@ public final class CastingOrbMaterial {
     public static void draw(PoseStack.Pose pose, MultiBufferSource buffers, float size, int color, int entityId,
                             boolean air, OrbStyle style) {
         java.util.Objects.requireNonNull(style, "style");
-        if (shader != null) shader.getUniform("Sharpness").set(ParticleAppearance.sharpness());
+        if (shader != null) {
+            shader.getUniform("Sharpness").set(ParticleAppearance.sharpness());
+            shader.getUniform("Pixelization").set(ParticleAppearance.pixelization());
+        }
         var vertices=buffers.getBuffer(air ? AIR_TYPE : SOFT_TYPE);
         int seed=Math.floorMod(entityId*1597,4096);
         int metadata=AppearanceData.pack(seed,255+style.shape().code()*256,AppearanceData.sharpnessCode(style.sharpness()));
+        float pixelOffset=AppearanceData.pixelizationOffset(style.pixelization());
         for (int corner=0;corner<4;corner++) {
             float x=corner==0||corner==3 ? -size : size, y=corner<2 ? -size : size;
             vertices.addVertex(pose,x,y,0).setColor(color>>16&255,color>>8&255,color&255,Math.round(style.opacity()*255))
-                .setUv(corner==0||corner==3 ? 0 : 1,corner<2 ? 1 : 0)
+                .setUv(pixelOffset+(corner==0||corner==3 ? 0 : 1),corner<2 ? 1 : 0)
                 .setOverlay(metadata).setLight(0xF000F0).setNormal(pose,0,0,1);
         }
     }

@@ -3,6 +3,7 @@
 #moj_import <fog.glsl>
 #moj_import <particlefxlib:orb_sharpness.glsl>
 #moj_import <particlefxlib:orb_shapes.glsl>
+#moj_import <particlefxlib:orb_pixelization.glsl>
 
 in vec3 Position;
 in vec2 UV0;
@@ -13,6 +14,7 @@ uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
 uniform int FogShape;
 uniform float GameTime;
+uniform float Pixelization;
 
 out float vertexDistance;
 out vec2 texCoord0;
@@ -21,11 +23,14 @@ flat out vec2 flowStyle;
 flat out int orbShape;
 flat out float edgeSharpness;
 flat out vec4 mistState;
+flat out float pixelization;
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
     vertexDistance = fog_distance(Position, FogShape);
-    texCoord0 = UV0;
+    float pixelCode = floor(UV0.x * 0.5);
+    texCoord0 = vec2(UV0.x - pixelCode * 2.0, UV0.y);
+    pixelization = orb_pixel_strength(pixelCode, Pixelization);
     // Orbs are always full-bright; no lightmap sampler is needed. This leaves
     // the Fabulous color/depth inputs within Minecraft's twelve texture slots.
     vertexColor = Color;

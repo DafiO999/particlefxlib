@@ -25,15 +25,15 @@ final class CommandClientQa {
         }
         if(frame==104)require(mc.screen instanceof ShowcaseDebugMenu,"Deferred menu did not open");
         if(frame==106)press(mc,"play");
-        if(frame==112)require(count(mc)==144 && ShowcaseDebug.isPlaying(),"Menu must default to a three-mode comparison");
+        if(frame==112)require(count(mc)==48 && ShowcaseDebug.isPlaying(),"Menu must default to the original smooth preview");
         if(frame==120)mc.setScreen(new ShowcaseDebugMenu());
         if(frame==124)press(mc,"stop");
         if(frame==128) {
             require(count(mc)==0 && !ShowcaseDebug.isPlaying(),"Menu Stop retained particles");
             Screenshot.grab(mc.gameDirectory,"particle-debug-menu.png",mc.getMainRenderTarget(),message -> {});
         }
-        if(frame==130) {press(mc,"sharp");press(mc,"all");}
-        if(frame==136)require(count(mc)==48,"Play All must preserve the selected single sharp view");
+        if(frame==130)press(mc,"all");
+        if(frame==136)require(count(mc)==48,"Play All must preserve the selected appearance");
         if(frame==140)mc.setScreen(new ShowcaseDebugMenu());
         if(frame==142)press(mc,"stop");
         if(frame==145) {
@@ -43,7 +43,7 @@ final class CommandClientQa {
         }
         if(frame==150) {
             require(count(mc)==0,"Final menu cleanup retained particles");
-            LogUtils.getLogger().info("PARTICLE COMMAND QA PASS: single menu opener without OP, vanilla menu, default comparison, selected-view Play All, owned Stop, Minimal menu error");
+            LogUtils.getLogger().info("PARTICLE COMMAND QA PASS: single menu opener without OP, vanilla menu, default smooth appearance, Play All, owned Stop, Minimal menu error");
             mc.stop();
         }
     }

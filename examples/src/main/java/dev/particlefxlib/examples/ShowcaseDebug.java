@@ -40,6 +40,15 @@ public final class ShowcaseDebug {
             : mode==null ? ShowcasePlayer.compareSimple(variant,center) : ShowcasePlayer.playSimple(variant,mode,center));
     }
 
+    /** Slider settings belong only to this preview, including every slot in Play All. */
+    public static Component playStyled(Variant variant,ShowcaseAppearance appearance,boolean all) {
+        return start(center -> all ? ShowcasePlayer.tour(appearance,center) : ShowcasePlayer.play(variant,appearance,center));
+    }
+
+    public static Component playSimpleStyled(SimpleParticleCatalog.Variant variant,ShowcaseAppearance appearance,boolean all) {
+        return start(center -> all ? ShowcasePlayer.simpleTour(appearance,center) : ShowcasePlayer.playSimple(variant,appearance,center));
+    }
+
     private static Component start(java.util.function.Function<net.minecraft.world.phys.Vec3,ShowcasePlayer> factory) {
         var mc=Minecraft.getInstance();
         if(mc.level==null || mc.player==null || SoftOrbParticle.sprites()==null)

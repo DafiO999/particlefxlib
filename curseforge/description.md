@@ -20,6 +20,8 @@ new renderer for every effect.
   and billowing colored mist.
 - **Adjustable sharpness:** keep the original soft profile, soften it further,
   or sharpen particles, casting surfaces and wakes for a crisper look.
+- **Optional pixelization:** give particles, mist and trails a Minecraft-like
+  pixel grid, from fine to coarse, while keeping smooth rendering as the default.
 - **Continuous trails:** wisps and broad ribbons with adjustable length, width,
   opacity, and taper. Trails are geometry, so each wake does not need a cloud of
   extra particles.
@@ -34,8 +36,13 @@ new renderer for every effect.
 
 ## A little inspiration
 
-New in **0.1.2**: configurable colored mist and fog, adjustable sharpness, and
-side-by-side examples that keep the same motion and colors across profiles.
+New in **0.1.3**: optional pixelization, Blur and Pixel preview sliders, and
+matching appearance methods with named presets for mod authors.
+
+![Smooth, fine, Minecraft-like and coarse pixelization across five particle materials, left to right](screenshots/07-pixelization.png)
+
+The new photo compares flowing orbs, glows, rings, sparks and mist. Every row
+keeps the same color, size and material seed while the pixel grid changes.
 
 ![Colored clouds, violet ground fog and rising fumes in the observatory](screenshots/04-colored-mist.png)
 
@@ -46,7 +53,7 @@ side-by-side examples that keep the same motion and colors across profiles.
 The looping banner animates the same three scenes as the gallery: Celestial
 Engine, Aurora Helix and Stellar Bloom. Every panel keeps the observatory, pool,
 arch and pillars visible, with staggered loops and no text overlays. Use `/particlefx`
-in a world to try all twelve debug showcases and their soft/original/sharp comparisons.
+in a world to try all twelve debug showcases with adjustable Blur and Pixel sliders.
 The debug menu key is unassigned by default and can be assigned in Controls.
 
 The gallery shows three example animations rendered in Minecraft with the library:
@@ -104,9 +111,20 @@ and a shared native orb group capped at 256.
 
 Declare `particlefxlib` as a required runtime dependency in your mod metadata.
 The development coordinates are
-`dev.particlefxlib:particlefxlib:0.1.0`; the included Gradle project
+`dev.particlefxlib:particlefxlib:0.1.3`; the included Gradle project
 can publish to your local Maven repository. A public Maven repository is not
 currently provided.
+
+Use appearance options locally, with the same blur scale as the preview menu:
+
+```java
+Particles.cloud().color(0xBDA0E0).blur(1.5f)
+    .pixelization(Pixelization.MINECRAFT).spawn(position);
+```
+
+`Pixelization.FINE`, `COARSE` and intermediate numeric strengths are supported
+too. Blur and sharpness are alternative scales for the same setting; pixelization
+is independent. Existing APIs and default visuals remain compatible.
 
 ## Credits and license
 
@@ -114,5 +132,5 @@ Created by **BuildWithoutReason**. Code, example animations, and original librar
 assets are released under the **MIT License**. Modpacks and other mods are welcome
 to use the library under those terms.
 
-The project icon is AI-generated branding artwork. All three gallery images are
+The project icon is AI-generated branding artwork. The gallery images are
 unedited in-game screenshots of the included example animations.
