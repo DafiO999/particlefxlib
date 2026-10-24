@@ -6,6 +6,19 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AppearanceApiTest {
+    @Test void ownerProfilesStayIndependentAndUpdateLiveWithoutChangingSharedStyles(){
+        var alice=java.util.UUID.randomUUID();var bob=java.util.UUID.randomUUID();var original=OrbStyle.GLOW;
+        ParticleAppearance.clearOwners();
+        try{
+            ParticleAppearance.setOwner(alice,new ParticleAppearance.Profile(4,3));ParticleAppearance.setOwner(bob,new ParticleAppearance.Profile(.25f,0));
+            try(var a=ParticleAppearance.forOwner(alice)){
+                assertEquals(.25f,ParticleAppearance.localSharpness(1));assertEquals(3,ParticleAppearance.localPixelization(0));
+                try(var b=ParticleAppearance.forOwner(bob)){assertEquals(4,ParticleAppearance.localSharpness(1));assertEquals(0,ParticleAppearance.localPixelization(0));}
+                assertEquals(alice,ParticleAppearance.owner());ParticleAppearance.setOwner(alice,new ParticleAppearance.Profile(2,1));assertEquals(.5f,ParticleAppearance.localSharpness(1));
+            }
+            assertNull(ParticleAppearance.owner());assertEquals(1,ParticleAppearance.localSharpness(1));assertEquals(0,ParticleAppearance.localPixelization(0));assertEquals(original,OrbStyle.GLOW);
+        }finally{ParticleAppearance.clearOwners();}
+    }
     @Test void blurAndSharpnessDescribeExactlyTheSameMaterialsAndEffects() {
         var original=OrbEffects.vortex(0x75E9E3);
         for(float blur:new float[]{.25f,.5f,.7f,1,2,4}) {

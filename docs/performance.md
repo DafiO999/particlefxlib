@@ -41,12 +41,41 @@ effectively unchanged: 0.55872 ms original versus 0.55892 ms optimized for 16
 identical draws. The shader changes remove repeated arithmetic, but this result
 does not establish a GPU frame-time improvement on that device.
 
+The 0.1.4 emission pass shares direction, trigonometry and cube-root calculations
+between each mist puff's position and drift. Per-emission scratch storage stays
+local, so nested cloud calls cannot affect each other. Emitter reservations use
+two fixed-size primitive arrays, compacting expired entries and summing live
+submissions in one pass. Their 128-particle budget, expiry boundaries and rotating
+emitter order are unchanged.
+
+Windows Java 21, median of seven warmed runs on 2026-10-24:
+
+| Work | Original | Optimized |
+| --- | ---: | ---: |
+| Cloud layout plus drift, CPU per puff (12-puff cloud) | 47.7 ns | 33.2 ns |
+| Cloud layout plus drift, allocation per puff after JIT warmup | 0 B | 0 B |
+| Reservation bookkeeping, CPU per busy emitter tick | 400.7 ns | 163.5 ns |
+| Reservation bookkeeping, allocation per busy emitter tick | 874.3 B | 0 B |
+
+Run `.\gradlew.bat benchmarkEmission` to repeat this comparison. It excludes
+native particle creation and GPU rendering; the CPU savings do not establish a
+whole-game FPS improvement. The cloud benchmark's temporary vectors are already
+eliminated by the JIT in both paths, so its measured gain is arithmetic work.
+
 ## Verification
 
 The motion tests compare the original and optimized implementations exactly
 across five history capacities, ring wraps, stops, reversals, tick gaps and
 teleports. Cloud tests compare layout and drift exactly across sizes, counts,
 phases and motion profiles.
+
+Emission regression tests compare all six placement/drift components bit for bit
+for 76,032 puff samples, including zero radius, signed zero, flattened/stretched
+clouds, all puff counts and extreme finite phases. A 20,000-tick reference trace
+checks mixed reservation lifetimes, partially emitted clouds, budget exhaustion,
+clock changes and world resets. The isolated `emitters` showcase exercises native
+clouds, lifetime curves, attachments, pause/resume, distance/settings suppression,
+shared limits, world cleanup and actual multiplayer playback/cancellation.
 
 Use the parent's isolated WSL2/Xvfb wrapper for native checks:
 

@@ -12,6 +12,7 @@ import dev.particlefxlib.api.animation.OrbTrail;
 import dev.particlefxlib.api.style.OrbStyle;
 import dev.particlefxlib.api.style.MistStyle;
 import dev.particlefxlib.api.style.ParticleAppearance;
+import dev.particlefxlib.api.style.LifetimeCurves;
 import dev.particlefxlib.internal.render.AppearanceData;
 import java.io.IOException;
 import java.util.Optional;
@@ -39,8 +40,8 @@ public class SoftOrbParticle extends TextureSheetParticle {
     private OrbTrail trail = new OrbTrail();
     private OrbStyle style = OrbStyle.DEFAULT;
     private MistStyle mistStyle = MistStyle.DEFAULT;
-    private int sharpnessCode;
-    private float pixelizationOffset;
+    private LifetimeCurves curves=LifetimeCurves.DEFAULT;
+    private java.util.UUID appearanceOwner = ParticleAppearance.owner();
     private boolean renderedTrail;
     private int renderedAge = -1;
     private float previousAlpha, nextAlpha, previousSize, nextSize;
@@ -115,6 +116,10 @@ public class SoftOrbParticle extends TextureSheetParticle {
     /** Optional growth/fade profile; only affects mist materials. The immutable value is safe to share. */
     public SoftOrbParticle mistStyle(MistStyle profile) {mistStyle=java.util.Objects.requireNonNull(profile,"profile");return this;}
     public MistStyle mistStyle() {return mistStyle;}
+    public SoftOrbParticle curves(LifetimeCurves curves) {this.curves=java.util.Objects.requireNonNull(curves,"curves");return this;}
+    public LifetimeCurves curves() {return curves;}
+    /** Normalized particle age for optional appearance curves; subclasses can provide their own clock. */
+    protected float curveProgress(float partialTick) {return Math.clamp((age-1+partialTick)/lifetime,0,1);}
 
     /** Current immutable material settings. */
     public OrbStyle style() {return style;}
@@ -126,10 +131,12 @@ public class SoftOrbParticle extends TextureSheetParticle {
             renderedAge = -1;
         }
         this.style = style;
-        sharpnessCode = AppearanceData.sharpnessCode(style.sharpness());
-        pixelizationOffset = AppearanceData.pixelizationOffset(style.pixelization());
         return this;
     }
+
+    /** Attribute this particle and its wake to an owner's live appearance. Client thread only. */
+    public SoftOrbParticle owner(java.util.UUID owner) { appearanceOwner=owner; return this; }
+    public java.util.UUID owner() { return appearanceOwner; }
 
     public SoftOrbParticle physics(float gravity, float friction, boolean collision) {
         if (!Float.isFinite(gravity) || !Float.isFinite(friction) || friction < 0 || friction > 1) {
@@ -151,12 +158,22 @@ public class SoftOrbParticle extends TextureSheetParticle {
         }
     }
     @Override public void render(VertexConsumer vertices, net.minecraft.client.Camera camera, float partialTick) {
+        try (var appearance = ParticleAppearance.forOwner(appearanceOwner)) {
         recordMotion();
         float authoredAlpha = alpha, authoredSize = quadSize;
+        float authoredRed=rCol,authoredGreen=gCol,authoredBlue=bCol;
         alpha = net.minecraft.util.Mth.lerp(partialTick,previousAlpha,nextAlpha) * style.opacity();
         quadSize = net.minecraft.util.Mth.lerp(partialTick,previousSize,nextSize);
         if (style.shape() == OrbStyle.Shape.MIST) {
             quadSize *= mistStyle.scale((age - 1 + partialTick) / lifetime);
+        }
+        if(curves.enabled()) {
+            float progress=curveProgress(partialTick);
+            alpha*=curves.opacityScale(progress);quadSize*=curves.sizeScale(progress);
+            if(curves.color()!=null) {
+                int rgb=curves.color().sample(progress);
+                setColor((rgb>>16&255)/255f,(rgb>>8&255)/255f,(rgb&255)/255f);
+            }
         }
         double savedX=x,savedY=y,savedZ=z,savedXo=xo,savedYo=yo,savedZo=zo;
         try {
@@ -173,6 +190,8 @@ public class SoftOrbParticle extends TextureSheetParticle {
         } finally {
             x=savedX;y=savedY;z=savedZ;xo=savedXo;yo=savedYo;zo=savedZo;
             alpha=authoredAlpha;quadSize=authoredSize;
+            rCol=authoredRed;gCol=authoredGreen;bCol=authoredBlue;
+        }
         }
     }
     protected float trailStrength() { return 1; }
@@ -180,14 +199,14 @@ public class SoftOrbParticle extends TextureSheetParticle {
     public boolean qaTrailRendered() { return renderedTrail; }
     // Local coordinates let the shared shader form and merge currents before
     // sampling the atlas, without bleeding into neighboring particle sprites.
-    @Override protected float getU0() { return pixelizationOffset; }
-    @Override protected float getU1() { return pixelizationOffset+1; }
+    @Override protected float getU0() { return AppearanceData.pixelizationOffset(style.pixelization()); }
+    @Override protected float getU1() { return getU0()+1; }
     @Override protected float getV0() { return 0; }
     @Override protected float getV1() { return 1; }
     @Override public ParticleRenderType getRenderType() { return RENDER_TYPE; }
     @Override protected int getLightColor(float partialTick) {
         int amount = Math.round(Math.clamp((quadSize-.035f)/.16f,0,1)*255);
-        return AppearanceData.pack(flowSeed, 16384 + style.shape().code() * 256 + amount, sharpnessCode);
+        return AppearanceData.pack(flowSeed, 16384 + style.shape().code() * 256 + amount, AppearanceData.sharpnessCode(style.sharpness()));
     }
     @Override public Optional<net.minecraft.core.particles.ParticleGroup> getParticleGroup() { return GROUP; }
 

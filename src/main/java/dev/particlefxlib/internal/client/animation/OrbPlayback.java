@@ -88,6 +88,7 @@ public final class OrbPlayback {
     }
 
     private void schedule(OrbScene scene, int age) {
+        try(var appearance=dev.particlefxlib.api.style.ParticleAppearance.forOwner(scene.owner)){
         spawnLayers(scene, age);
         playSounds(scene, age);
         if (!scene.burst && age >= scene.effect.timeline().phase("burst").start()) {
@@ -95,6 +96,7 @@ public final class OrbPlayback {
             bursts++;
         }
         peak = Math.max(peak, active.size());
+        }
     }
 
     private void spawnLayers(OrbScene scene, int age) {
@@ -168,6 +170,7 @@ public final class OrbPlayback {
     }
 
     private void emitTrail(OrbScene scene, int age) {
+        try(var appearance=dev.particlefxlib.api.style.ParticleAppearance.forOwner(scene.owner)) {
         var trail = scene.effect.trail();
         var timeline = scene.effect.timeline();
         if (trail == null || age < timeline.phase("gather").end() / 2
@@ -183,10 +186,12 @@ public final class OrbPlayback {
             var tail = SoftOrbParticle.spawn(scene.world(source.motion.position(), age),
                 new Vec3(velocity.x(), velocity.y() + .006, velocity.z()), trail.size(), trail.life(), trail.color());
             if (tail != null) {
-                tail.style(trail.style());
+                tail.style(trail.style()).curves(trail.curves());
                 active.add(new Active(scene.id, tail));
             }
         }
         peak = Math.max(peak, active.size());
-    }
+
+        }
+}
 }

@@ -29,6 +29,10 @@ new renderer for every effect.
   and outward impulses, driven by a fixed simulation clock.
 - **Timed compositions:** gather, orbit, flight, collapse, and burst phases, with
   reusable layers and optional sound cues.
+- **Reusable emitters:** attach particles or clouds to entities and blocks, with
+  pause/resume, automatic cleanup and optional lifetime color, size and opacity curves.
+- **Optional server playback:** send registered effects to players and control
+  attributed effects with independent per-owner blur and pixelization.
 - **World-aware rendering:** soft effects use terrain depth and fog, with handling
   for Minecraft's separate translucent layers in Fabulous graphics.
 - **Control where it matters:** scene cancellation, distance culling, Reduced and
@@ -36,12 +40,12 @@ new renderer for every effect.
 
 ## A little inspiration
 
-New in **0.1.3**: optional pixelization, Blur and Pixel preview sliders, and
-matching appearance methods with named presets for mod authors.
+New in **0.1.4**: reusable emitters, lifetime curves, server-triggered effects,
+per-owner appearance controls and more efficient mist generation.
 
 ![Smooth, fine, Minecraft-like and coarse pixelization across five particle materials, left to right](screenshots/07-pixelization.png)
 
-The new photo compares flowing orbs, glows, rings, sparks and mist. Every row
+The photo compares flowing orbs, glows, rings, sparks and mist. Every row
 keeps the same color, size and material seed while the pixel grid changes.
 
 ![Colored clouds, violet ground fog and rising fumes in the observatory](screenshots/04-colored-mist.png)
@@ -99,7 +103,8 @@ glow.spawn(position);
 
 Use `OrbEffects.orbit`, `vortex`, or `burst` for a quick starting point, or author
 your own `OrbEffect` layers. Supply the same scene UUID and server start tick to
-observing clients for synchronized playback; your mod owns the networking.
+observing clients for synchronized playback, or use the optional `NetworkEffects`
+helpers to send and stop registered effects from the server.
 `PlaybackPolicy` connects your preferences and budgets, while
 `ParticleRenderEvent` lets custom paths share the library's soft rendering pass.
 Tracked entity renderers can reuse the orb material and wake API too.
@@ -111,7 +116,7 @@ and a shared native orb group capped at 256.
 
 Declare `particlefxlib` as a required runtime dependency in your mod metadata.
 The development coordinates are
-`dev.particlefxlib:particlefxlib:0.1.3`; the included Gradle project
+`dev.particlefxlib:particlefxlib:0.1.4`; the included Gradle project
 can publish to your local Maven repository. A public Maven repository is not
 currently provided.
 

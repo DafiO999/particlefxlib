@@ -140,6 +140,59 @@ public final class SoftSpellPaths {
         return edge;
     }
 
+    /**
+     * Joined, world-horizontal light surface, suitable for rivers and ground currents.
+     * Call on the render thread during {@link ParticleRenderEvent}. Points are ordered world
+     * positions; halfWidth is in blocks and must be positive, opacity is 0..1. The Gaussian
+     * cross-section, smooth endpoint fade and narrowing are automatic. Unlike {@link #path},
+     * the surface does not roll to face the camera. Default local sharpness is .65.
+     */
+    public static void surface(VertexConsumer vertices,Vec3 eye,List<Vec3> points,float halfWidth,int color,float opacity) {
+        surface(vertices,eye,points,halfWidth,color,opacity,.65f);
+    }
+
+    /** Same world-horizontal surface with explicit local sharpness (.25..4). */
+    public static void surface(VertexConsumer vertices,Vec3 eye,List<Vec3> points,float halfWidth,int color,float opacity,float sharpness) {
+        if(!Float.isFinite(halfWidth) || halfWidth<=0)throw new IllegalArgumentException("Surface half-width must be positive blocks");
+        if(!Float.isFinite(opacity) || opacity<0 || opacity>1)throw new IllegalArgumentException("Surface opacity must be 0..1");
+        dev.particlefxlib.api.style.ParticleAppearance.checkedSharpness(sharpness);
+        if(points.size()<2 || opacity==0)return;
+        int count=points.size();var distances=new double[count];
+        for(int i=1;i<count;i++)distances[i]=distances[i-1]+points.get(i-1).distanceTo(points.get(i));
+        double length=distances[count-1];if(length<.001)return;
+        int metadata=AppearanceData.pack(0,1024,AppearanceData.sharpnessCode(sharpness));
+        float pixelOffset=AppearanceData.pixelizationOffset(0);
+        var sides=new Vec3[count];var alphas=new float[count];var previous=new Vec3(1,0,0);
+        for(int i=0;i<count;i++) {
+            var tangent=points.get(Math.min(count-1,i+1)).subtract(points.get(Math.max(0,i-1)));
+            var side=new Vec3(-tangent.z,0,tangent.x);
+            if(side.lengthSqr()>1e-8)previous=side.normalize();
+            double t=Math.min(1,Math.min(distances[i],length-distances[i])/Math.min(1.75,length*.4));
+            double ease=t*t*t*(t*(t*6-15)+10);
+            sides[i]=previous.scale(halfWidth*(.22+.78*ease));
+            alphas[i]=opacity*(float)ease;
+        }
+        for(int i=0;i<count-1;i++) {
+            var a=points.get(i).subtract(eye);var b=points.get(i+1).subtract(eye);
+            var leftA=a.subtract(sides[i]);var rightA=a.add(sides[i]);
+            var leftB=b.subtract(sides[i+1]);var rightB=b.add(sides[i+1]);
+            if(eye.y>=(points.get(i).y+points.get(i+1).y)*.5) {
+                surfaceVertex(vertices,leftA,pixelOffset,color,alphas[i],metadata);
+                surfaceVertex(vertices,rightA,pixelOffset+1,color,alphas[i],metadata);
+                surfaceVertex(vertices,rightB,pixelOffset+1,color,alphas[i+1],metadata);
+                surfaceVertex(vertices,leftB,pixelOffset,color,alphas[i+1],metadata);
+            } else {
+                surfaceVertex(vertices,rightA,pixelOffset+1,color,alphas[i],metadata);
+                surfaceVertex(vertices,leftA,pixelOffset,color,alphas[i],metadata);
+                surfaceVertex(vertices,leftB,pixelOffset,color,alphas[i+1],metadata);
+                surfaceVertex(vertices,rightB,pixelOffset+1,color,alphas[i+1],metadata);
+            }
+        }
+    }
+    private static void surfaceVertex(VertexConsumer vertices,Vec3 point,float u,int color,float opacity,int metadata) {
+        trailVertex(vertices,point.x,point.y,point.z,u,color,opacity,metadata);
+    }
+
     private static void vertex(VertexConsumer vertices, Vec3 point, float u, float v, int color, float alpha, int metadata) {
         vertices.addVertex((float) point.x, (float) point.y, (float) point.z)
             .setUv(u, v).setColor((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f,

@@ -1,7 +1,9 @@
-# ParticleFXLib 0.1.3
+# ParticleFXLib 0.1.4
 
-- Added optional pixelization for particles, mist, casting effects and trails.
-- Replaced fixed preview modes with Blur and Pixel sliders.
-- Added matching blur methods and named pixel presets for easier mod integration.
+- Added reusable emitters with entity/block attachment, pause/resume and automatic cleanup.
+- Added lifetime color gradients and size/opacity curves.
+- Added optional server-triggered effects and per-owner blur/pixelization.
+- Added painted surfaces and smooth ground currents.
+- Optimized mist generation and emitter bookkeeping while preserving their appearance and behavior.
 
-Smooth rendering remains the default. Existing APIs stay compatible.
+Existing APIs and default visuals remain compatible.

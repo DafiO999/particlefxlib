@@ -1,7 +1,7 @@
 # ParticleFXLib
 
 Mod ID: `particlefxlib`. Java API: `dev.particlefxlib.api`. Maven coordinates:
-`dev.particlefxlib:particlefxlib:0.1.3`.
+`dev.particlefxlib:particlefxlib:0.1.4`.
 
 A particle library for **Minecraft 1.21.1, NeoForge 21.1.256 and Java 21**.
 It provides soft orbs, glows, rings, sparks, continuous trails and timed effects.
@@ -15,13 +15,13 @@ is preserved in [examples](examples/README.md).
 ## Install
 
 Run `./gradlew build` or `.\gradlew.bat build` in this directory. Put
-`build/libs/particlefxlib-0.1.3.jar` in `mods/` on the client and server.
+`build/libs/particlefxlib-0.1.4.jar` in `mods/` on the client and server.
 
 For another mod project, run `publishToMavenLocal`, add `mavenLocal()` to its
 repositories and add this dependency:
 
 ```groovy
-implementation 'dev.particlefxlib:particlefxlib:0.1.3'
+implementation 'dev.particlefxlib:particlefxlib:0.1.4'
 ```
 
 Declare the runtime dependency in that mod's `neoforge.mods.toml` too:
@@ -30,7 +30,7 @@ Declare the runtime dependency in that mod's `neoforge.mods.toml` too:
 [[dependencies.your_mod_id]]
 modId="particlefxlib"
 type="required"
-versionRange="[0.1.3,0.2)"
+versionRange="[0.1.4,0.2)"
 ordering="AFTER"
 side="BOTH"
 ```
@@ -43,7 +43,7 @@ The main JAR is enough for compilation and runtime in a matching NeoForge/Java 2
 development project. Put it in that project's `libs/` directory and add:
 
 ```groovy
-implementation files('libs/particlefxlib-0.1.3.jar')
+implementation files('libs/particlefxlib-0.1.4.jar')
 ```
 
 Keep the required runtime dependency declaration shown above. Uploading to
@@ -80,6 +80,23 @@ preview replaces only the menu's previous one. Other mods' particles continue
 normally. See the [complete showcase catalogue](docs/showcase-catalog.md).
 
 ## Spawn particles
+
+For continuous smoke, auras and projectile exhaust, use an owned emitter:
+
+```java
+var smoke = Particles.mist().color(0xA8A0BA).life(50)
+    .emitter().follow(entity).offset(0, 1, 0).particlesPerSecond(6).start();
+```
+
+Keep the handle for `pause()`, `resume()` and `stop()` calls from your mod's
+lifecycle callbacks.
+
+Emitters support fixed/block/entity sources, optional duration and position
+spread, automatic cleanup, distance scaling and shared budgets. See the
+[emitter guide](docs/emitters.md) for defaults and lifecycle behavior.
+[Lifetime curves](docs/lifetime-curves.md) animate color, size and opacity for
+particles, clouds and timed effects. [Optional multiplayer helpers](docs/networking.md)
+send registered effects from the server without custom packet boilerplate.
 
 Call client APIs on Minecraft's client thread, from client-only code. Positions
 and velocities use world coordinates; sizes are half-widths in blocks and
@@ -291,10 +308,19 @@ This styles native transfer and recovery motion without copying its implementati
 Existing overloads still use `OrbStyle.DEFAULT` and retain their original motion.
 For custom geometry, use `SoftSpellPaths` during `ParticleRenderEvent` and upload
 your buffer before returning.
+`SoftSpellPaths.surface(vertices, eye, points, halfWidth, color, opacity)` draws
+a joined light surface whose width stays horizontal in the world, with a soft
+Gaussian cross-section and smooth endpoints. It is useful for flat mana rivers
+and ground currents; `path` retains its camera-facing behavior. Half-width is in
+blocks, opacity is 0–1, and the optional final local sharpness defaults to .65.
+For example: `SoftSpellPaths.surface(vertices, eye, river, 2, 0x85EFFF, .4f)`.
 `SoftOrbVolumes.hemisphere` draws one smooth upper orb surface in the same pass.
 Its base stays horizontal in world space; radius, tint, opacity and `OrbStyle`
 sharpness are authored by the caller. It uses the existing glow shader and
 terrain/cloud depth composition, without a new material or particle emitter.
+`paintedHemisphere` accepts a color function of the outward unit normal for
+animated surface coloring. It retains the same world geometry, sharpness,
+pixelization and depth/fog pass, while preserving the painted colors directly.
 
 `api.animation` and `api.style` are safe on servers. `api.client` must only load
 on clients. The library does not send packets or change gameplay.

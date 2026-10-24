@@ -16,6 +16,7 @@ final class OrbScene {
     final long tick;
     final int stride;
     final PlaybackPolicy policy;
+    final UUID owner = dev.particlefxlib.api.style.ParticleAppearance.owner();
     final BitSet layers = new BitSet(), sounds = new BitSet();
     boolean burst;
 

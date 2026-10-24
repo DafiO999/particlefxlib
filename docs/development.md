@@ -9,7 +9,7 @@ this directory independently. No Witchcraft classes or assets are required.
 ```
 
 The normal JAR and sources JAR go into `build/libs/`. Publishing uses
-`dev.particlefxlib:particlefxlib:0.1.3`. No public Maven repository
+`dev.particlefxlib:particlefxlib:0.1.4`. No public Maven repository
 is configured. Code, examples and original library assets are licensed under MIT
 by BuildWithoutReason; see `../LICENSE`.
 
@@ -19,7 +19,8 @@ by BuildWithoutReason; see `../LICENSE`.
 | --- | --- |
 | `main/java/.../api/animation` | Effect definitions, presets and deterministic math |
 | `main/java/.../api/style` | Immutable orb and trail settings |
-| `main/java/.../api/client` | Public spawning, playback and advanced rendering APIs |
+| `main/java/.../api/client` | Public spawning, emitters, playback and advanced rendering APIs |
+| `main/java/.../api/network` | Common-side registered effects and server playback helpers |
 | `main/java/.../internal/client/animation` | Scene scheduling and native particle adapters |
 | `main/resources/assets/particlefxlib` | Particle descriptions, textures and shaders |
 | `test/java` | Tests without a running Minecraft client |
@@ -28,7 +29,8 @@ by BuildWithoutReason; see `../LICENSE`.
 | `showcase/java` | Opt-in observatory/screenshot fixture in a separate source set |
 | `jarConsumer/java` | Compile-only consumer that uses the binary JAR without library sources |
 
-Keep game logic and networking in the consuming mod. Public API packages are
+Keep game logic and effect registration in the consuming mod. Optional networking
+helpers send registered cosmetic effects; see [networking](networking.md). Public API packages are
 supported entry points; `internal` classes may change. Appearance changes should
 not affect `OrbMotion`, physics, phase timing or the existing default materials.
 

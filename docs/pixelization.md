@@ -15,6 +15,33 @@ Named values are ordinary numeric strengths; values anywhere from 0 to 4 are
 accepted. All appearance options are optional. Use local settings for your mod's
 particles and clouds, from client-only code on Minecraft's client thread:
 
+Owner profiles are optional and independent of engine-wide overrides. Sync the
+authenticated caster UUID and public appearance from your server, then attribute
+an effect when creating it. The library does not provide networking or persistence.
+
+| Owner option | Range | Default | Behavior |
+| --- | --- | --- | --- |
+| `Profile.blur` | 0.25–4 | 1 | Divides authored sharpness; clamps to 0.25–4 |
+| `Profile.pixelization` | 0–4 | 0 | Minimum grid strength across that owner's materials |
+| `forOwner(UUID)` | UUID or null | null | Scoped attribution for new particles, scenes and drawn meshes |
+
+```java
+// Client thread; call again to update existing particles and future effects.
+ParticleAppearance.setOwner(casterId, new ParticleAppearance.Profile(1.5f, 1));
+try (var owner = ParticleAppearance.forOwner(casterId)) {
+    Particles.orb(OrbStyle.GLOW).spawn(position);
+    OrbAnimationEngine.play(effect, position); // delayed layers retain this owner
+}
+// Optional: reattribute an individual particle with particle.owner(casterId).
+// On disconnect, clear the owner registry with ParticleAppearance.clearOwners().
+```
+
+Scopes restore their caller on close, so different casters can share the same
+native render batch while keeping separate styles. A null or unknown owner keeps
+the authored appearance. Immutable styles remain unchanged. Draw custom paths and
+volumes inside the caster's scope each frame; particles retain attribution and
+resolve their owner's current profile when rendered.
+
 ```java
 import dev.particlefxlib.api.client.Particles;
 import dev.particlefxlib.api.style.Pixelization;

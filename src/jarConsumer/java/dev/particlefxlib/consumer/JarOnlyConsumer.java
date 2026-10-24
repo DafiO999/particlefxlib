@@ -8,6 +8,11 @@ import dev.particlefxlib.api.style.OrbStyle;
 import dev.particlefxlib.api.style.MistStyle;
 import dev.particlefxlib.api.style.ParticleAppearance;
 import dev.particlefxlib.api.style.Pixelization;
+import dev.particlefxlib.api.style.LifetimeCurves;
+import dev.particlefxlib.api.style.FloatCurve;
+import dev.particlefxlib.api.style.ColorGradient;
+import dev.particlefxlib.api.client.ParticleEmitter;
+import dev.particlefxlib.api.network.NetworkEffects;
 import dev.particlefxlib.api.style.TrailStyle;
 import dev.particlefxlib.examples.AuroraHelix;
 import dev.particlefxlib.examples.ShowcaseEffects;
@@ -21,6 +26,30 @@ import net.minecraft.world.phys.Vec3;
 
 /** Compile-only external client consumer: the main library JAR is its only library artifact. */
 public final class JarOnlyConsumer {
+    public static ParticleEmitter emitterForAuthors(net.minecraft.world.entity.Entity target) {
+        var curves=LifetimeCurves.DEFAULT.withSize(FloatCurve.smooth(.5f,1.5f))
+            .withOpacity(FloatCurve.linear(1,0)).withColor(ColorGradient.between(0x75E9E3,0xF595C9));
+        var emitter=Particles.mist().curves(curves).colorOverLife(0x75E9E3,0xF595C9).sizeOverLife(.5f,1.5f)
+            .opacityOverLife(1,0).velocity(0,.03,0).emitter().follow(target).offset(0,1,0)
+            .particlesPerSecond(6).duration(200).spread(.2).range(32).distanceScaling(true).start();
+        emitter.pause();emitter.resume();
+        Particles.cloud().curves(curves).emitter().at(target.position()).emissionsPerSecond(1).duration(100).start().stop();
+        OrbAnimationEngine.play(ShowcaseEffects.STELLAR_BLOOM.withCurves(curves),target.position());
+        return emitter;
+    }
+    public static NetworkEffects.SentEffect networkForAuthors(net.minecraft.server.level.ServerPlayer caster) {
+        var id=net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("consumer","registered_aura");
+        NetworkEffects.register(id,ShowcaseEffects.CELESTIAL_ENGINE);
+        return NetworkEffects.effect(id).at(caster.position()).owner(caster).sendToTracking(caster);
+    }
+    public static void flatCurrent(com.mojang.blaze3d.vertex.VertexConsumer vertices,Vec3 eye,java.util.List<Vec3> path) {
+        dev.particlefxlib.api.client.SoftSpellPaths.surface(vertices,eye,path,2,0x85EFFF,.4f);
+        dev.particlefxlib.api.client.SoftSpellPaths.surface(vertices,eye,path,.2f,0xEEFFFF,.8f,1.2f);
+    }
+    public static void paintedSurface(com.mojang.blaze3d.vertex.VertexConsumer vertices,Vec3 eye,Vec3 center) {
+        dev.particlefxlib.api.client.SoftOrbVolumes.paintedHemisphere(vertices,eye,center,2,
+            normal->normal.y>.5 ? 0x75E9E3 : 0xF595C9,.6f,OrbStyle.GLOW,false);
+    }
     public static void appearanceForAuthors(Vec3 center) {
         Particles.cloud().color(0xBDA0E0).blur(1.5f).pixelization(Pixelization.MINECRAFT).spawn(center);
         Particles.orb().blur(.5f).pixelization(Pixelization.FINE).spawn(center);
@@ -68,4 +97,11 @@ public final class JarOnlyConsumer {
         return AuroraHelix.spawn(center);
     }
     private JarOnlyConsumer() {}
+    static void attributed(java.util.UUID caster,Vec3 center){
+        dev.particlefxlib.api.style.ParticleAppearance.setOwner(caster,new dev.particlefxlib.api.style.ParticleAppearance.Profile(1.5f,1));
+        try(var owner=dev.particlefxlib.api.style.ParticleAppearance.forOwner(caster)){
+            var particle=Particles.orb(OrbStyle.GLOW).spawn(center);if(particle!=null)particle.owner(caster);
+            OrbAnimationEngine.play(definition(),center);
+        }
+    }
 }

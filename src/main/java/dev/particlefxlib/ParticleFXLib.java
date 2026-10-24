@@ -10,5 +10,6 @@ public final class ParticleFXLib {
 
     public ParticleFXLib(IEventBus bus) {
         dev.particlefxlib.api.ParticleTypes.register(bus);
+        bus.addListener(dev.particlefxlib.internal.network.ParticleNetworking::register);
     }
 }

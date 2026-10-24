@@ -5,6 +5,9 @@ import dev.particlefxlib.api.animation.OrbVector;
 import dev.particlefxlib.api.style.OrbStyle;
 import dev.particlefxlib.api.style.MistStyle;
 import dev.particlefxlib.api.style.TrailStyle;
+import dev.particlefxlib.api.style.LifetimeCurves;
+import dev.particlefxlib.api.style.FloatCurve;
+import dev.particlefxlib.api.style.ColorGradient;
 import java.util.Objects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
@@ -67,6 +70,18 @@ public final class Particles {
         public CloudBuilder fade(double in,double out) {puff.mistStyle(puff.mistStyle.withFade(in,out));return this;}
         /** Repeatable puff layout for repeated emissions. Individual shader material phases remain native. */
         public CloudBuilder seed(long seed) {this.seed=seed;return this;}
+        public CloudBuilder curves(LifetimeCurves curves) {puff.curves(curves);return this;}
+        public CloudBuilder colorOverLife(int start,int end) {puff.colorOverLife(start,end);return this;}
+        /** Puff size multipliers, each 0–4; combines with the mist growth profile. */
+        public CloudBuilder sizeOverLife(float start,float end) {puff.sizeOverLife(start,end);return this;}
+        /** Opacity multipliers, each 0–1; combines with the existing fade. */
+        public CloudBuilder opacityOverLife(float start,float end) {puff.opacityOverLife(start,end);return this;}
+        /** Snapshot this cloud for tick-based repeated emission. Default one cloud per second. */
+        public ParticleEmitter.Builder emitter() {
+            var snapshot=puff.copy();var shape=layout;var movement=motion;var fixedSeed=seed;
+            return new ParticleEmitter.Builder(p->snapshot.cloud(p,shape,movement,fixedSeed,false),shape.count(),snapshot.life)
+                .emissionsPerSecond(1);
+        }
         /** Returns native submissions, or zero when unavailable/culled. Reuse this builder for later emissions. */
         public int spawn(Vec3 position) {return puff.cloud(position,layout,motion,seed);}
     }
@@ -74,12 +89,17 @@ public final class Particles {
     public static final class Builder {
         private OrbStyle style;
         private MistStyle mistStyle=MistStyle.DEFAULT;
+        private LifetimeCurves curves=LifetimeCurves.DEFAULT;
         private Vec3 velocity = Vec3.ZERO;
         private int color = 0xFFF0DE, life = 20;
         private float size = .09f, gravity, friction = .96f;
         private boolean collision;
 
         private Builder(OrbStyle style) { this.style = Objects.requireNonNull(style); }
+        private Builder copy() {
+            var b=new Builder(style);b.mistStyle=mistStyle;b.curves=curves;b.velocity=velocity;b.color=color;b.life=life;
+            b.size=size;b.gravity=gravity;b.friction=friction;b.collision=collision;return b;
+        }
         /** Particle tint as 0xRRGGBB. */
         public Builder color(int rgb) { color = rgb; return this; }
         /** Half-width in blocks, positive; mist allows at most 1.5 before growth. */
@@ -97,6 +117,7 @@ public final class Particles {
         }
         /** Initial velocity in blocks per tick. */
         public Builder velocity(Vec3 velocity) { this.velocity = finite(velocity); return this; }
+        public Builder velocity(double x,double y,double z) {return velocity(new Vec3(x,y,z));}
         public Builder gravity(float gravity) {
             if (!Float.isFinite(gravity)) throw new IllegalArgumentException("Gravity must be finite");
             this.gravity = gravity; return this;
@@ -117,6 +138,17 @@ public final class Particles {
         public Builder pixelization(float value) {style=style.withPixelization(value);return this;}
         /** Configure growth and fading for individual mist puffs, clouds and mist bursts. */
         public Builder mistStyle(MistStyle profile) {mistStyle=Objects.requireNonNull(profile,"profile");return this;}
+        /** Optional immutable curves. Size/opacity multiply authored values; color replaces RGB. */
+        public Builder curves(LifetimeCurves curves) {this.curves=Objects.requireNonNull(curves,"curves");return this;}
+        public Builder colorOverLife(int start,int end) {curves=curves.withColor(ColorGradient.between(start,end));return this;}
+        /** Half-size multipliers from birth to death, each 0–4. */
+        public Builder sizeOverLife(float start,float end) {curves=curves.withSize(FloatCurve.linear(start,end));return this;}
+        /** Opacity multipliers from birth to death, each 0–1. Existing native fading still applies. */
+        public Builder opacityOverLife(float start,float end) {curves=curves.withOpacity(FloatCurve.linear(start,end));return this;}
+        /** Snapshot particle options for a tick-based emitter; follow/at, then start. Default 10 particles/second. */
+        public ParticleEmitter.Builder emitter() {
+            var snapshot=copy();return new ParticleEmitter.Builder(p->snapshot.spawn(p)==null ? 0 : 1,1,snapshot.life);
+        }
 
         /** Null means no world, Minimal particles, distance culling or unavailable providers. */
         public SoftOrbParticle spawn(Vec3 position) { return spawn(position, velocity); }
@@ -127,7 +159,7 @@ public final class Particles {
             if (mc.level == null || mc.player == null || mc.options.particles().get() == ParticleStatus.MINIMAL
                     || mc.player.position().distanceToSqr(position) > 32 * 32) return null;
             var orb = SoftOrbParticle.spawn(position, velocity, size, life, color);
-            if (orb != null) orb.style(style).mistStyle(mistStyle).physics(gravity, friction, collision);
+            if (orb != null) orb.style(style).mistStyle(mistStyle).curves(curves).physics(gravity, friction, collision);
             return orb;
         }
 
@@ -144,21 +176,23 @@ public final class Particles {
         }
 
         private int cloud(Vec3 position,MistCloud cloud,MistCloud.Motion motion,Long seed) {
+            return cloud(position,cloud,motion,seed,true);
+        }
+
+        private int cloud(Vec3 position,MistCloud cloud,MistCloud.Motion motion,Long seed,boolean scaleDensity) {
             finite(position);
             Objects.requireNonNull(cloud, "cloud");
             var mc = Minecraft.getInstance();
             if (mc.level == null || mc.player == null || mc.options.particles().get() == ParticleStatus.MINIMAL
                     || mc.player.position().distanceToSqr(position) > 32 * 32) return 0;
             double phase = seed==null ? mc.level.random.nextDouble() : new java.util.Random(seed).nextDouble();
-            var unitCloud = new MistCloud(cloud.count(), 1);
-            int stride = mc.options.particles().get() == ParticleStatus.DECREASED ? 2 : 1;
+            var samples = new dev.particlefxlib.internal.client.CloudSampler(cloud,motion,phase);
+            int stride = scaleDensity && mc.options.particles().get() == ParticleStatus.DECREASED ? 2 : 1;
             int emitted = 0;
             for (int i = 0; i < cloud.count(); i += stride) {
-                var offset = motion.offset(cloud.offset(i, phase));
-                // A little outward drift works even for a zero-radius splash.
-                var drift = motion.velocity(unitCloud.offset(i, phase));
-                if (spawn(position.add(offset.x(), offset.y(), offset.z()),
-                        velocity.add(drift.x(), drift.y(), drift.z())) != null) emitted++;
+                samples.sample(i);
+                if (spawn(position.add(samples.x,samples.y,samples.z),
+                        velocity.add(samples.dx,samples.dy,samples.dz)) != null) emitted++;
             }
             return emitted;
         }

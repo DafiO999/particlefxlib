@@ -53,6 +53,12 @@ def verifyRelease = tasks.register('verifyRelease') {
             if (jar.getEntry('docs/pixelization.md') == null ||
                 jar.getEntry('dev/particlefxlib/api/style/Pixelization.class') == null)
                 throw new GradleException('Main JAR must include the named pixel presets and their usage guide.')
+            for (def guide : ['emitters', 'lifetime-curves', 'networking'])
+                if (jar.getEntry("docs/${guide}.md") == null)
+                    throw new GradleException("Main JAR must include the author guide: $guide")
+            for (def api : ['client/ParticleEmitter', 'style/LifetimeCurves', 'style/FloatCurve', 'style/ColorGradient', 'network/NetworkEffects'])
+                if (jar.getEntry("dev/particlefxlib/api/${api}.class") == null)
+                    throw new GradleException("Main JAR must include the public API: $api")
         }
         new ZipFile(tasks.named('sourcesJar', Jar).get().archiveFile.get().asFile).withCloseable { jar ->
             if (jar.getEntry('examples/src/main/java/dev/particlefxlib/examples/ShowcaseEffects.java') == null ||

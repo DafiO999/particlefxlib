@@ -17,6 +17,7 @@ final class AnimatedOrb extends SoftOrbParticle {
         this.scene = scene;
         this.playback = playback;
         style(layer.style());
+        curves(layer.curves());
         motion = new OrbMotion(scene.effect, layer, index, globalIndex, scene.id.hashCode(), scene.strength);
         lifetime = scene.effect.timeline().duration();
         motion.advanceTo(currentAge);
@@ -48,5 +49,11 @@ final class AnimatedOrb extends SoftOrbParticle {
         }
         motion.advanceTo(time);
         update(time);
+    }
+
+    @Override protected float curveProgress(float partialTick) {
+        int birth=scene.effect.timeline().phase(motion.layer().phase()).start();
+        int duration=Math.max(1,Math.min(motion.layer().life(),scene.effect.timeline().duration()-birth));
+        return Math.clamp((level.getGameTime()-scene.tick-birth-1+partialTick)/duration,0,1);
     }
 }

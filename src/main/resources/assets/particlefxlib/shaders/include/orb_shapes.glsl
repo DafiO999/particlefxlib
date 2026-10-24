@@ -40,5 +40,6 @@ vec4 orb_shape(vec2 uv, vec3 tint, int shape, vec4 mistState) {
     } else {
         alpha = exp(-4.5 * dot(p, p)) * edge;
     }
-    return vec4(mix(tint, vec3(1.0), 0.35 * exp(-12.0 * dot(p, p))), min(alpha, 1.0));
+    // Material 5 is reserved for painted world surfaces, whose hot/cold colors are authored per vertex.
+    return vec4(shape == 5 ? tint : mix(tint, vec3(1.0), 0.35 * exp(-12.0 * dot(p, p))), min(alpha, 1.0));
 }
