@@ -26,6 +26,20 @@ import net.minecraft.world.phys.Vec3;
 
 /** Compile-only external client consumer: the main library JAR is its only library artifact. */
 public final class JarOnlyConsumer {
+    public static dev.particlefxlib.api.client.MagicLines experimentalLines(Vec3 center) {
+        Particles.magicLines().referenceVortex().spawn(center).close();
+        Particles.magicLines().pattern(dev.particlefxlib.api.animation.MagicLinePattern.REFERENCE_VORTEX).spawn(center).close();
+        Particles.magicLines().flowerFlow().spawn(center).close();
+        Particles.magicLines().spinningRings().spawn(center).close();
+        var bloom=Particles.magicLines().bloomCurrent().spawn(center);bloom.pattern();bloom.close();
+        Particles.magicLines().pattern(dev.particlefxlib.api.animation.MagicLinePattern.BLOOM_CURRENT).spawn(center).close();
+        var style=dev.particlefxlib.api.style.MagicLineStyle.DEFAULT.withColor(0x51EEFF).withAmplitude(1.5f)
+            .withWidth(.06f).withLength(8).withStrands(7).withSpeed(1).withLife(160).withSeed(42).withBlur(1).withPixelization(0);
+        var effect=Particles.magicLines().style(style).direction(new Vec3(1,0,0)).spawn(center);
+        effect.style();effect.isPlaying();effect.close();
+        return dev.particlefxlib.api.client.MagicLines.builder().color(0x51EEFF).length(8).amplitude(1.5f)
+            .width(.06f).strands(7).speed(1).life(160).seed(42).blur(1).sharpness(1).pixelization(0).spawn(center);
+    }
     public static ParticleEmitter emitterForAuthors(net.minecraft.world.entity.Entity target) {
         var curves=LifetimeCurves.DEFAULT.withSize(FloatCurve.smooth(.5f,1.5f))
             .withOpacity(FloatCurve.linear(1,0)).withColor(ColorGradient.between(0x75E9E3,0xF595C9));

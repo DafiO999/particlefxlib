@@ -23,6 +23,8 @@ public final class Particles {
     }
     /** A reusable whole-cloud builder. Defaults match {@code mist().cloud(position)}. */
     public static CloudBuilder cloud() {return new CloudBuilder();}
+    /** Experimental continuous anime ribbons. Client-thread spawn; defaults and bounds in {@link MagicLines}. */
+    public static MagicLines.Builder magicLines() {return MagicLines.builder();}
 
     /** Cloud volume and individual puff settings are separate, so larger clouds need not mean denser clouds. */
     public static final class CloudBuilder {

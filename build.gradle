@@ -107,7 +107,7 @@ tasks.named('jar', Jar) {
     exclude 'dev/particlefxlib/qa/**', 'dev/particlefxlib/showcase/**'
     exclude 'assets/particlefxlib/shaders/core/qa_*', 'assets/particlefxlib/shaders/include/qa_*'
     from('LICENSE')
-    from(files('docs/mist-clouds.md','docs/simple-particles.md','docs/pixelization.md','docs/emitters.md','docs/lifetime-curves.md','docs/networking.md')) { into 'docs' }
+    from(files('docs/magic-lines.md','docs/mist-clouds.md','docs/simple-particles.md','docs/pixelization.md','docs/emitters.md','docs/lifetime-curves.md','docs/networking.md')) { into 'docs' }
     from('examples') {
         into 'examples'
         include 'README.md', 'src/main/java/**/*.java'
@@ -115,7 +115,7 @@ tasks.named('jar', Jar) {
 }
 tasks.named('sourcesJar', Jar) {
     from('LICENSE')
-    from(files('docs/mist-clouds.md','docs/simple-particles.md','docs/pixelization.md','docs/emitters.md','docs/lifetime-curves.md','docs/networking.md')) { into 'docs' }
+    from(files('docs/magic-lines.md','docs/mist-clouds.md','docs/simple-particles.md','docs/pixelization.md','docs/emitters.md','docs/lifetime-curves.md','docs/networking.md')) { into 'docs' }
     from('examples') { into 'examples' }
     from('src/showcase/java') { into 'examples/capture-fixture' }
 }
@@ -123,7 +123,7 @@ tasks.register('examplesZip', Zip) {
     archiveBaseName = 'particlefxlib-examples'
     destinationDirectory = layout.buildDirectory.dir('distributions')
     from('examples')
-    from(files('docs/mist-clouds.md','docs/simple-particles.md','docs/pixelization.md','docs/emitters.md','docs/lifetime-curves.md','docs/networking.md')) { into 'docs' }
+    from(files('docs/magic-lines.md','docs/mist-clouds.md','docs/simple-particles.md','docs/pixelization.md','docs/emitters.md','docs/lifetime-curves.md','docs/networking.md')) { into 'docs' }
     from('src/showcase/java') { into 'capture-fixture' }
     from('LICENSE')
 }

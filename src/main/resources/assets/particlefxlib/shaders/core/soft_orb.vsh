@@ -41,6 +41,8 @@ void main() {
     orbShape = nativeOrb ? ((material >> 8) & 7) : 0;
     flowStyle = nativeOrb ? vec2(float(UV2.x & 4095)/4096.0,float(material & 255)/255.0) : vec2(-1.0,0.0);
     if (material == 1024) flowStyle = vec2(-2.0,0.0);
+    if (material == 1025) flowStyle = vec2(-3.0,0.0);
+    if (material == 1026) flowStyle = vec2(-4.0,0.0);
     edgeSharpness = orb_decode_sharpness(UV2);
     mistState = orbShape == 4 ? orb_mist_state(GameTime * 1200.0, flowStyle.x) : vec4(0.0);
 }

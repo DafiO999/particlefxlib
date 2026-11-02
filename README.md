@@ -73,6 +73,14 @@ The separate **Simple Particles** category has nine basic material/motion preset
 Each shows three size/color rows: small cyan, medium violet and large gold, all
 using the sliders. See the [simple-particle guide](docs/simple-particles.md).
 
+**Experimental > Reference Vortex** recreates the reference's large cyan loop
+feeding a broad, fluid current with a bright rising tip and detached wisps.
+The category also includes **Flower Flow**, **Spinning Rings**, and the combined
+**Bloom & Current**, alongside **Wavy magic lines**. These previews use continuous
+anime-style cyan curves, moving highlights, pale cores, halos and drifting sparks.
+They use the same local sliders; **Play All** tours all five.
+See the [magic-line API and options](docs/magic-lines.md).
+
 Look into open space before playing: every preview is centered 13 blocks along
 your view. Previews run locally, need no operator permission or server support,
 and respect particle settings, range and shared budgets. Starting another

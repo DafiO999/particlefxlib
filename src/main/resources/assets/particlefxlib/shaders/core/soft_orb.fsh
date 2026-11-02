@@ -5,6 +5,7 @@
 #moj_import <particlefxlib:orb_shapes.glsl>
 #moj_import <particlefxlib:orb_sharpness.glsl>
 #moj_import <particlefxlib:orb_pixelization.glsl>
+#moj_import <particlefxlib:reference_vortex.glsl>
 
 uniform sampler2D Sampler0;
 uniform vec4 ColorModulator;
@@ -66,6 +67,10 @@ void main() {
         vec2 profileUv = mix(OrbSpriteBounds.xy,OrbSpriteBounds.zw,vec2(0.5+orb_profile(flow),0.5));
         vec3 milk = texture(Sampler0,profileUv).rgb;
         color = vec4(orb_flow_color(milk,vertexColor.rgb,flow),orb_opacity(flow));
+    } else if (flowStyle.x < -3.5) {
+        color = reference_vortex_glow(texCoord0, vertexColor.rgb, pixelization);
+    } else if (flowStyle.x < -2.5) {
+        color = reference_vortex(texCoord0, vertexColor.rgb, pixelization);
     } else if (flowStyle.x < -1.5) {
         // A continuous Gaussian cross-section keeps long wakes wispy rather
         // than turning their bright centers into solid, hard-edged ribbons.

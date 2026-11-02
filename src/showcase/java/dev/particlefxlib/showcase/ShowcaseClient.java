@@ -51,6 +51,7 @@ public final class ShowcaseClient {
         case "pixelization" -> List.of("pixelization");
         case "release-pixelization" -> List.of("release-pixelization");
         case "appearance-menu" -> List.of("appearance-menu");
+        case "magic-lines", "magic-lines-refine", "reference-vortex" -> List.of("magic-lines");
         case "emitters" -> List.of("emitters");
         case "emitter-controls" -> List.of("emitter-controls");
         case "surfaces" -> List.of("surfaces");
@@ -99,6 +100,10 @@ public final class ShowcaseClient {
             mc.levelRenderer.allChanged();
         }
         mc.player.lookAt(EntityAnchorArgument.Anchor.EYES,CENTER);
+        if(SCENES.equals(List.of("magic-lines"))) {
+            MagicLinesClientQa.tick(tick++-100,mc,CENTER);
+            return;
+        }
         if(SCENES.equals(List.of("surfaces"))) {
             SurfaceReleaseQa.tick(tick++-100,mc,CENTER);
             return;

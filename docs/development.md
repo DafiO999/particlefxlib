@@ -87,6 +87,9 @@ For the nine simple-particle presets and their 3 x 3 comparisons, use
 `-PparticleShowcase=true -PparticleShowcaseScene=simple`. Follow
 [the simple-particle verification guide](simple-particles.md#verification).
 
+For the experimental wavy ribbons, use `-PparticleShowcase=true
+-PparticleShowcaseScene=magic-lines`. See [magic-line verification](magic-lines.md#verification).
+
 Use `-PparticleLibraryQa=true -PparticleLibraryQaScene=mist-options` for the new
 configurable cloud builder. It verifies sizes, shape, profiles, deterministic
 layout reuse, immutable snapshots, expiry, Reduced/Minimal behavior, range and

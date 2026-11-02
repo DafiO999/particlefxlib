@@ -3,6 +3,15 @@
 Original examples by BuildWithoutReason, MIT licensed. These use only public
 ParticleFXLib APIs. They do not depend on Witchcraft or add gameplay.
 
+**Experimental > Reference Vortex** is available as
+`Particles.magicLines().referenceVortex().spawn(center)`: a broad cyan loop,
+fluid rising current, detached wisps and sparks.
+
+**Experimental** also includes **Flower Flow**, **Spinning Rings**, **Bloom & Current**
+and the original **Wavy magic lines**. Try
+`Particles.magicLines().bloomCurrent().spawn(center)` for the flower, trailing
+current and rotating rings together. See [options and examples](../docs/magic-lines.md).
+
 The [capability catalogue](../docs/showcase-catalog.md) contains 12 themes with
 adjustable blur and pixelization. Use `/particlefx` or
 assign the debug menu key in Controls (unassigned by default) to open the
