@@ -28,15 +28,7 @@ final class TrailOptimizationQa {
         benchmark(history(15,0));
         var smooth=vertices(true,history(15,0),new Vec3(0,0,10),.5f,1.6f,1,0);
         var pixel=vertices(true,history(15,0),new Vec3(0,0,10),.5f,1.6f,1,1);
-        var a=java.nio.ByteBuffer.wrap(smooth).order(java.nio.ByteOrder.nativeOrder());
-        var b=java.nio.ByteBuffer.wrap(pixel).order(java.nio.ByteOrder.nativeOrder());
-        int stride=DefaultVertexFormat.PARTICLE.getVertexSize(),uv=DefaultVertexFormat.PARTICLE.getOffset(VertexFormatElement.UV0);
-        require(smooth.length>0 && smooth.length==pixel.length,"Pixelized wake geometry missing");
-        for(int at=uv;at<pixel.length;at+=stride) {
-            require(b.getFloat(at)==a.getFloat(at)+128,"Pixelized wake UV not encoded");
-            b.putFloat(at,a.getFloat(at));
-        }
-        require(Arrays.equals(smooth,pixel),"Pixelization changed wake positions, alpha, UV V or light data");
+        require(smooth.length>0 && Arrays.equals(smooth,pixel),"Legacy inputs changed authored wake vertices");
         LogUtils.getLogger().info("PARTICLE TRAIL OPTIMIZATION QA PASS: {} byte-identical original/optimized meshes, curves, vertical/eye-aligned paths, stationary history, reversals, three lengths/tapers/sharpness modes and four partial ticks",comparisons);
     }
 

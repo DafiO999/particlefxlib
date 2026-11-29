@@ -2,12 +2,13 @@ package dev.particlefxlib.examples;
 
 import dev.particlefxlib.api.style.OrbStyle;
 import dev.particlefxlib.api.style.ParticleAppearance;
+import dev.particlefxlib.api.style.Pixelization;
 
-/** Local preview controls. Blur is reciprocal sharpness: increasing it softens the material. */
+/** Legacy preview arguments retained for existing consumers. Previews use authored artwork. */
 public record ShowcaseAppearance(float blur,float pixelization) {
     public static final float MIN_BLUR=ParticleAppearance.MIN_BLUR;
     public static final float MAX_BLUR=ParticleAppearance.MAX_BLUR;
-    public static final ShowcaseAppearance DEFAULT=new ShowcaseAppearance(1,0);
+    public static final ShowcaseAppearance DEFAULT=new ShowcaseAppearance(1,Pixelization.MINECRAFT);
 
     public ShowcaseAppearance {
         ParticleAppearance.checkedBlur(blur);

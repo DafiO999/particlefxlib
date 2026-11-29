@@ -15,6 +15,10 @@ public final class ParticleTypes {
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> SOFT_ORB = type("soft_orb");
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> AIR_SPARK = type("air_spark");
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> QUALITY_MOTE = type("quality_mote");
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> CINDER = type("cinder");
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> FROST_FLAKE = type("frost_flake");
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> GLOWSPORE = type("glowspore");
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> RUNE_SHARD = type("rune_shard");
 
     private static DeferredHolder<ParticleType<?>, SimpleParticleType> type(String name) {
         return TYPES.register(name, () -> new SimpleParticleType(false));

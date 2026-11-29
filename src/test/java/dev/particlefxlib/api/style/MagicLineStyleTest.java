@@ -9,7 +9,7 @@ class MagicLineStyleTest {
         var original=MagicLineStyle.DEFAULT;
         var edited=original.withLength(10).withAmplitude(2).withWidth(.1f).withStrands(9)
             .withSpeed(2).withLife(200).withColor(0xAABBFF).withSeed(123).withPixelization(2).withBlur(4);
-        assertEquals(8,original.length());assertEquals(1,original.sharpness());assertEquals(0,original.pixelization());
+        assertEquals(8,original.length());assertEquals(1,original.sharpness());assertEquals(1,original.pixelization());
         assertEquals(10,edited.length());assertEquals(.25f,edited.sharpness());assertEquals(123,edited.seed());
         assertEquals(2,edited.withBlur(4).withSharpness(2).sharpness());
         assertEquals(2,edited.withSharpness(2).withBlur(.5f).sharpness());

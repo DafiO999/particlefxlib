@@ -9,7 +9,7 @@ this directory independently. No Witchcraft classes or assets are required.
 ```
 
 The normal JAR and sources JAR go into `build/libs/`. Publishing uses
-`dev.particlefxlib:particlefxlib:0.1.4`. No public Maven repository
+`dev.particlefxlib:particlefxlib:0.1.5`. No public Maven repository
 is configured. Code, examples and original library assets are licensed under MIT
 by BuildWithoutReason; see `../LICENSE`.
 
@@ -65,23 +65,20 @@ To check only colored mist clouds, rising smoke and radial splashes, add
 distance culling, overload admission to the shared 256-orb budget and complete
 expiry, then logs `PARTICLE MIST QA PASS` and exits. Inspect that capture once.
 
-For adjustable material sharpness, use `-PparticleLibraryQaScene=sharpness`.
-Its `particle-sharpness-gallery.png` compares sharpness `0.5`, `1` and `3` in
-top/middle/bottom rows. Columns show flowing orbs, glow, ring, spark, mist, a
-moving orb/wake, and casting materials with a custom path. The fixture also
-checks a live engine-wide multiplier in both shaders, effect expiry and original
-lifetime preservation, restores engine sharpness `1`, and logs
-`PARTICLE SHARPNESS QA PASS` before exiting.
+Use `-PparticleLibraryQaScene=sharpness` for the shader compatibility check.
+It verifies the six animated materials through both native and casting vertex
+formats, including when legacy profile values are supplied. A successful run
+logs `PARTICLE SHADER QA PASS` and exits.
 
 Use `-PparticleLibraryQaScene=commands` for a short menu smoke test. The sole
 `/particlefx` command opens the debug menu without operator permission; animation
 commands have moved into buttons. The fixture checks the deferred opener,
-default comparison and owned Stop, captures `particle-debug-menu.png`, and logs
+default preview and owned Stop, captures `particle-debug-menu.png`, and logs
 `PARTICLE COMMAND QA PASS` before exiting.
 
-The 12-theme/36-variant catalogue has a focused capture run:
+The twelve-theme catalogue has a focused capture run:
 `-PparticleShowcase=true -PparticleShowcaseScene=gallery`. Follow
-[the catalogue's verification guide](showcase-catalog.md#rendered-verification).
+[the catalogue's verification guide](showcase-catalog.md#verification).
 
 For the nine simple-particle presets and their 3 x 3 comparisons, use
 `-PparticleShowcase=true -PparticleShowcaseScene=simple`. Follow

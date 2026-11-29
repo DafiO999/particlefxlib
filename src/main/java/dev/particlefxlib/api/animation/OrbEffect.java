@@ -164,7 +164,7 @@ public record OrbEffect(OrbTimeline timeline, List<Layer> layers, Trail trail, L
     /** Copies appearance at blur 0.25 to 4; 1 is original, larger is softer. Same scale as the menu. */
     public OrbEffect withBlur(float blur) {return withSharpness(1/ParticleAppearance.checkedBlur(blur));}
 
-    /** Copies only the material grid (0 to 4, or named Pixelization values); preserves motion, timing and sounds. */
+    /** Copies the legacy grid field (0 to 4). Authored materials retain their fixed grid. */
     public OrbEffect withPixelization(float value) {
         var restyled=layers.stream().map(layer -> layer.toBuilder().style(layer.style().withPixelization(value)).build()).toList();
         var tail=trail==null ? null : new Trail(trail.source(),trail.cadence(),trail.count(),trail.life(),trail.size(),trail.color(),trail.style().withPixelization(value),trail.curves());

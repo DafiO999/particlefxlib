@@ -84,13 +84,10 @@ Use the parent's isolated WSL2/Xvfb wrapper for native checks:
 ..\tools\minecraft-qa.ps1 launch -ArgumentList @('runClient','-p','particlefxlib','-PparticleLibraryQa=true','-PparticleLibraryQaScene=optimization')
 ```
 
-This checks configured cloud behavior and compares frozen reference shaders
-against production shaders in the same GPU/framebuffer. The 24 image pairs cover
-native and casting surfaces, all five materials, three local sharpness values,
-three engine sharpness values and four shader times. The test renderer produced
-pixel-identical results (maximum channel difference zero). Inspect
-`particle-optimization-comparison.png` and `particle-mist-options.png` in the
-Linux mirror's screenshots directory.
+This checks configured cloud behavior and validates the six authored materials
+in both the native and casting shaders. The shader check compares frames with
+legacy profile inputs and verifies that the authored animation advances.
+The earlier smooth-shader benchmark above predates the material sheet.
 
 The packed trail comparison can run headlessly, without creating Minecraft or a
 GL context:

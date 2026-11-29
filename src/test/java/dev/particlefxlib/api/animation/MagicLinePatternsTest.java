@@ -32,20 +32,20 @@ class MagicLinePatternsTest {
             }
         }
     }
-    @Test void referencePassesThroughTheTracedCurlAndCurrentAtTheCapturePose() {
-        var s=MagicLineStyle.DEFAULT;var pattern=MagicLinePattern.REFERENCE_VORTEX;
-        // Distinct visual landmarks in the original 166 x 152 image, rather than an ideal oval.
-        double[][] landmarks={{4,93,4/14.0},{36,129,6/14.0},{95,90,9/14.0},{147,47,12/14.0}};
-        for(var landmark:landmarks) {
-            var p=MagicLineShape.point(pattern,s,0,landmark[2],55);
-            assertEquals(landmark[0],p.x()/(s.length()*1.15/166)+83,1e-8);
-            assertEquals(landmark[1],80-p.y()/(s.amplitude()*6.74/152),1e-8);
-        }
-        assertTrue(ReferenceVortexShape.width(s,0,9/14.0)>ReferenceVortexShape.width(s,0,1/14.0)*4,
-            "The main current must be a broad mass, not a uniform cable");
-        var source=MagicLineShape.point(pattern,s,0,6/14.0,55);
-        var tip=MagicLineShape.point(pattern,s,0,1,55);
-        assertTrue(tip.x()-source.x()>7 && tip.y()-source.y()>5,"Reference current must rise to the right");
+    @Test void vortexWidensIntoARisingBraidAndRotatesAroundItsAxis() {
+        var style = MagicLineStyle.DEFAULT;
+        var pattern = MagicLinePattern.REFERENCE_VORTEX;
+        assertEquals(style.strands() + 2, MagicLineShape.paths(pattern, style));
+        var start = MagicLineShape.point(pattern, style, 0, 0, 0);
+        var tip = MagicLineShape.point(pattern, style, 0, 1, 0);
+        var middle = MagicLineShape.point(pattern, style, 0, .5, 0);
+        var rotated = MagicLineShape.point(pattern, style, 0, .5, 20);
+        assertEquals(style.length(), tip.x() - start.x(), 1e-8);
+        assertTrue(tip.y() > start.y());
+        assertEquals(middle.x(), rotated.x(), 1e-8);
+        assertTrue(middle.subtract(rotated).length() > .5);
+        assertTrue(ReferenceVortexShape.width(style, 0, .5) > ReferenceVortexShape.width(style, 0, .1) * 4);
+        assertTrue(ReferenceVortexShape.width(style, 0, .5) > ReferenceVortexShape.width(style, style.strands(), .5));
     }
     @Test void flowerHasFiveRoundedPetalsAndFlowLeavesIt() {
         var style=MagicLineStyle.DEFAULT;

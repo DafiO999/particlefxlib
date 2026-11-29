@@ -1,0 +1,66 @@
+package dev.particlefxlib.internal.client;
+
+import @PIPELINE_PACKAGE@.BlendFunction;
+import @PIPELINE_PACKAGE@.ColorTargetState;
+import @PIPELINE_PACKAGE@.DepthStencilState;
+import @PIPELINE_PACKAGE@.RenderPipeline;
+import @COMPARE_OP_PACKAGE@.CompareOp;
+import @TOPOLOGY_IMPORT@
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.particle.ParticleRenderType;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
+import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
+@EXTRA_IMPORTS@
+
+final class @CLASS@ implements RenderBackend {
+    private static final Identifier MATERIAL_ID = Identifier.fromNamespaceAndPath("particlefxlib", "soft_orb");
+    private static final Identifier SHADER = MATERIAL_ID.withPath("core/soft_orb@SHADER_SUFFIX@");
+    private static final RenderPipeline PIPELINE = builder()
+        .withLocation(MATERIAL_ID.withPath("pipeline/soft_orb"))
+        .withDepthStencilState(new DepthStencilState(CompareOp.@DEPTH_TEST@, false))
+        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+        .build();
+    @OIT_FIELD@
+
+    private static RenderPipeline.Builder builder() {
+        return RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET@GLOBALS_SNIPPET@)
+            .withVertexShader(SHADER)
+            .withFragmentShader(SHADER)
+            @SAMPLER@
+            @VERTEX_FORMAT@
+            .withCull(false);
+    }
+
+    @Override public Camera camera(Minecraft minecraft) {
+        return minecraft.gameRenderer.@CAMERA@();
+    }
+
+    @Override public Screen screen(Minecraft minecraft) {
+        return @SCREEN@;
+    }
+
+    @Override public void setScreen(Minecraft minecraft, Screen screen) {
+        @SET_SCREEN@;
+    }
+
+    @Override public ParticleRenderType particleGroup() {
+        return new ParticleRenderType("PARTICLEFXLIB_SOFT_ORB"@SHORTHAND@);
+    }
+
+    @Override public void register(RegisterRenderPipelinesEvent event) {
+        event.registerPipeline(PIPELINE);
+        @REGISTER_OIT@
+    }
+
+    @Override public RenderType material(Identifier texture) {
+        var setup = RenderSetup.builder(PIPELINE).withTexture("Sampler0", texture).sortOnUpload();
+        @SETUP_OIT@
+        return RenderType.create("particlefxlib_" + texture.getPath(), setup.createRenderSetup());
+    }
+}

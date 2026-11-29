@@ -59,7 +59,7 @@ public final class ShowcaseCatalog {
             case RIPPLE -> index<4 ? OrbStyle.RING : OrbStyle.GLOW.withTrail(TrailStyle.NONE);
             case STARBURST -> OrbStyle.SPARK.withTrail(TrailStyle.RIBBON);
             case FOUNTAIN -> index%3==0 ? OrbStyle.SPARK : OrbStyle.GLOW.withTrail(TrailStyle.WISP);
-            case FIREFLIES -> OrbStyle.GLOW.withTrail(TrailStyle.NONE);
+            case FIREFLIES -> OrbStyle.MOTE.withTrail(TrailStyle.NONE);
             case NEBULA -> index<18 ? OrbStyle.MIST.withOpacity(.32f) : OrbStyle.SPARK.withTrail(TrailStyle.NONE);
             case SMOKE -> index<20 ? OrbStyle.MIST.withOpacity(.42f) : OrbStyle.GLOW.withTrail(TrailStyle.NONE);
             case SPLASH -> index<20 ? OrbStyle.MIST.withOpacity(.4f) : OrbStyle.SPARK;

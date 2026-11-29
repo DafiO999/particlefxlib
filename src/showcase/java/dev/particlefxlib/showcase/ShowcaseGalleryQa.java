@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.ClientCommandHandler;
 import net.neoforged.neoforge.client.ClientCommandSourceStack;
 
-/** Real menu/Play input, then legacy API modes and equal-motion comparisons. */
+/** Real menu/Play input, then legacy entry points and authored previews. */
 final class ShowcaseGalleryQa {
     private static final Variant[] VARIANTS=Variant.values();
     private static final int TEST_SLOT=86,GALLERY_END=VARIANTS.length*TEST_SLOT;
@@ -41,8 +41,8 @@ final class ShowcaseGalleryQa {
             if(mc.screen instanceof ShowcaseDebugMenu menu) {
                 if(menuAt<0)menuAt=frame;
                 if(!menuCaptured && frame>=menuAt+8) {
-                    require(menu.children().stream().filter(Button.class::isInstance).count()==18,"Menu must expose 2 categories, 12 animations and 4 actions");
-                    require(menu.children().stream().filter(net.minecraft.client.gui.components.AbstractSliderButton.class::isInstance).count()==2,"Menu must expose Blur and Pixel sliders");
+                    require(menu.children().stream().filter(Button.class::isInstance).count()==20,"Menu must expose four categories, 12 animations and four actions");
+                    require(menu.children().stream().noneMatch(net.minecraft.client.gui.components.AbstractSliderButton.class::isInstance),"Menu exposed appearance sliders");
                     for(var variant:VARIANTS)button(menu,variant.title);
                     var play=button(menu,text("play"));double scale=mc.getWindow().getGuiScale();
                     Screenshot.grab(mc.gameDirectory,"particle-debug-menu.png",mc.getMainRenderTarget(),message -> {});
@@ -54,7 +54,7 @@ final class ShowcaseGalleryQa {
             if(menuCaptured && mc.screen==null && ShowcaseDebug.isPlaying())autoStart=frame+12;
             return;
         }
-        if(frame==autoStart-8)require(nativeParticles(mc).size()==VARIANTS[0].count,"Real Play must default to an original smooth preview");
+        if(frame==autoStart-8)require(nativeParticles(mc).size()==VARIANTS[0].count,"Real Play must play the authored preview");
         if(frame==autoStart-3) {
             stop(mc);
             try {
@@ -73,20 +73,12 @@ final class ShowcaseGalleryQa {
             if(local==15)start(mc,variant,null,false);
             if(local==60) {
                 var particles=nativeParticles(mc);
-                require(particles.size()==variant.count*3,"Wrong comparison density for "+variant.id);
+                require(particles.size()==variant.count,"Expected one authored preview for "+variant.id);
                 for(int i=0;i<variant.count;i++) {
-                    var left=particles.get(i);var middle=particles.get(i+variant.count);var right=particles.get(i+2*variant.count);
-                    var l=left.getBoundingBox().getCenter();var m=middle.getBoundingBox().getCenter();var r=right.getBoundingBox().getCenter();
-                    require(Math.abs((m.x-l.x)-ShowcaseCatalog.COMPARISON_SPACING)<1e-5
-                        && Math.abs((r.x-m.x)-ShowcaseCatalog.COMPARISON_SPACING)<1e-5
-                        && Math.abs(l.y-m.y)<1e-6 && Math.abs(r.y-m.y)<1e-6
-                        && Math.abs(l.z-m.z)<1e-5 && Math.abs(r.z-m.z)<1e-5,"Unequal motion in "+variant.id);
-                    require(left.qaColor()==middle.qaColor() && right.qaColor()==middle.qaColor()
-                        && left.getQuadSize(0)==middle.getQuadSize(0) && right.getQuadSize(0)==middle.getQuadSize(0),
-                        "Comparison changed color/size in "+variant.id);
+                    require(particles.get(i).qaColor()==ShowcaseCatalog.color(variant,i),"Unexpected tint in "+variant.id);
                 }
                 Screenshot.grab(mc.gameDirectory,"showcase-"+variant.id+"-comparison.png",mc.getMainRenderTarget(),message -> {});
-                LogUtils.getLogger().info("SHOWCASE GALLERY CAPTURE {}: {} native particles; standard three-mode poses/colors/sizes match",variant.id,particles.size());
+                LogUtils.getLogger().info("SHOWCASE GALLERY CAPTURE {}: {} native particles; authored poses and colors",variant.id,particles.size());
             }
             if(local==75)stop(mc);
             if(local==80)require(nativeParticles(mc).isEmpty(),"Menu Stop retained particles");
@@ -94,7 +86,7 @@ final class ShowcaseGalleryQa {
         }
         int tail=frame-GALLERY_END;
         if(tail==0 && System.getProperty("particlefxlib.showcase.scene","").equals("gallery-captures")) {
-            LogUtils.getLogger().info("SHOWCASE GALLERY CAPTURES PASS: real menu and Play, menu opener, all 12 themes / 36 modes and standard comparisons");
+            LogUtils.getLogger().info("SHOWCASE GALLERY CAPTURES PASS: real menu and Play, menu opener, all 12 authored previews and legacy entry points");
             mc.stop();return;
         }
         if(tail==0) {
@@ -105,7 +97,7 @@ final class ShowcaseGalleryQa {
         if(tail==170)start(mc,Variant.ORBITS,null,true);
         if(tail==335)require(nativeParticles(mc).size()==1,"Tour must leave a clean gap");
         if(tail==355) {
-            require(nativeParticles(mc).size()==VARIANTS[1].count*3+1,"Play All did not advance with the same comparison view");
+            require(nativeParticles(mc).size()==VARIANTS[1].count+1,"Play All did not advance with the authored look");
             stop(mc);
         }
         if(tail==360) {
@@ -113,7 +105,7 @@ final class ShowcaseGalleryQa {
             unrelated.remove();mc.options.particles().set(ParticleStatus.DECREASED);start(mc,Variant.ORBITS,null,false);
         }
         if(tail==365) {
-            require(nativeParticles(mc).size()==72,"Reduced comparison did not halve all columns");
+            require(nativeParticles(mc).size()==24,"Decreased did not halve the preview density");
             stop(mc);mc.options.particles().set(ParticleStatus.MINIMAL);
             mc.setScreen(new ShowcaseDebugMenu());press((ShowcaseDebugMenu)mc.screen,text("play"));
             require(mc.screen instanceof ShowcaseDebugMenu && !ShowcaseDebug.isPlaying(),"Minimal must show a menu error");
@@ -122,7 +114,7 @@ final class ShowcaseGalleryQa {
         }
         if(tail==370) {
             require(nativeParticles(mc).isEmpty() && ParticleAppearance.sharpness()==1,"Menu leaked particles or changed engine appearance");
-            LogUtils.getLogger().info("SHOWCASE GALLERY QA PASS: vanilla menu, real menu/Play, all 36 variants and 12 standard comparisons, natural expiry, Play All transition/gap, owned Stop, Reduced/Minimal/range checks");
+            LogUtils.getLogger().info("SHOWCASE GALLERY QA PASS: vanilla menu, real menu/Play, all 12 authored previews and legacy entry points, natural expiry, Play All transition/gap, owned Stop, Reduced/Minimal/range checks");
             mc.stop();
         }
     }

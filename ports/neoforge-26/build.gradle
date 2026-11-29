@@ -1,0 +1,179 @@
+plugins {
+    id 'base'
+    id 'net.neoforged.moddev' version '2.0.148' apply false
+}
+
+def library = file('../..')
+def pins = [
+    '26.1': '26.1.0.19-beta',
+    '26.1.1': '26.1.1.15-beta',
+    '26.1.2': '26.1.2.126',
+    '26.2': '26.2.0.93',
+    '26.3': '26.3.0.102'
+]
+def minecraftRange = pins.keySet().collect { "[$it]" }.join(',')
+def neoForgeRange = pins.collect { game, version ->
+    def release = game.tokenize('.')
+    def patch = release.size() == 3 ? release[2].toInteger() : 0
+    "[$version,${release[0]}.${release[1]}.${patch + 1})"
+}.join(',')
+def properties = new Properties()
+file('../../gradle.properties').withInputStream { properties.load(it) }
+version = providers.gradleProperty('particlefxlib_version').getOrElse(properties.particlefxlib_version)
+def qaEnabled = providers.gradleProperty('particle26Qa').map { it.toBoolean() }.getOrElse(false)
+
+subprojects {
+    apply plugin: 'net.neoforged.moddev'
+    version = rootProject.version
+    java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+    repositories { mavenCentral() }
+
+    def generated = layout.buildDirectory.dir('generated/port')
+    def prepare = tasks.register('preparePort', Exec) {
+        def script = rootProject.file('prepare_sources.py')
+        def portSources = rootProject.file('src')
+        inputs.files(script)
+        inputs.dir(new File(library, 'src/main'))
+        inputs.dir(new File(library, 'examples/src/main'))
+        inputs.dir(portSources)
+        inputs.property('minecraft', project.name)
+        outputs.dir(generated)
+        commandLine 'python3', script, library, portSources, project.name, generated.get().asFile
+    }
+    sourceSets.main.java.srcDir files(generated.map { it.dir('java') }).builtBy(prepare)
+    sourceSets.main.resources.srcDir files(generated.map { it.dir('resources') }).builtBy(prepare)
+    def smokeWorld = providers.gradleProperty('particle26World').orNull
+    if (qaEnabled) {
+        sourceSets.create('smoke') {
+            java.srcDir rootProject.file('src/qa/java')
+            resources.srcDir rootProject.file('src/qa/resources')
+        }
+    }
+
+    neoForge {
+        version = pins[project.name]
+        if (qaEnabled) addModdingDependenciesTo sourceSets.smoke
+        runs {
+            client {
+                client()
+                gameDirectory = file('run-client')
+                if (qaEnabled && smokeWorld) programArguments.addAll('--quickPlaySingleplayer', 'ParticleFXSmoke')
+            }
+            serverSmoke {
+                type = 'gameTestServer'
+                gameDirectory = file('run-server-smoke')
+                programArguments.addAll('--tests', 'minecraft:always_pass')
+            }
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+    def stageClientLibrary = tasks.register('stageClientLibrary', Sync) {
+        dependsOn ':bundle26'
+        from { rootProject.tasks.named('bundle26').get().archiveFile }
+        into 'run-client/mods'
+    }
+    tasks.named('runClient') { dependsOn stageClientLibrary }
+    if (qaEnabled) {
+        neoForge {
+            mods {
+                particlefxlib_smoke { sourceSet sourceSets.smoke }
+            }
+        }
+        tasks.named('runClient') {
+            doFirst {
+                def options = file('run-client/options.txt')
+                if (!options.exists()) {
+                    options.text = 'onboardAccessibility:false\ntutorialStep:none\nmaxFps:30\nrenderDistance:4\nsimulationDistance:5\nrawMouseInput:false\n'
+                }
+            }
+        }
+        if (smokeWorld) {
+            def world = tasks.register('stageSmokeWorld', Sync) {
+                from rootProject.file(smokeWorld)
+                exclude 'session.lock'
+                into 'run-client/saves/ParticleFXSmoke'
+            }
+            tasks.named('runClient') { dependsOn world }
+        }
+        // The smoke fixture compiles against the distributable and only that JAR
+        // supplies the ParticleFXLib classes when the game starts.
+        sourceSets.smoke.compileClasspath += files({ rootProject.tasks.named('bundle26').get().archiveFile }).builtBy(':bundle26')
+    }
+    tasks.register('stageServerSmoke', Sync) {
+        dependsOn ':bundle26'
+        from { rootProject.tasks.named('bundle26').get().archiveFile }
+        into 'run-server-smoke/mods'
+    }
+    tasks.named('runServerSmoke') { dependsOn 'stageServerSmoke' }
+}
+
+def baseline = project(':26.1')
+def backendGlob = 'dev/particlefxlib/internal/client/RenderBackend26*.class'
+def verifySharedClasses = tasks.register('verifySharedClasses') {
+    def outputs = subprojects.collectEntries { target ->
+        [target.name, target.sourceSets.main.output.classesDirs.asFileTree.matching { exclude backendGlob }]
+    }
+    dependsOn subprojects.collect { it.tasks.named('compileJava') }
+    inputs.files(outputs.values())
+    doLast {
+        def classFiles = { FileTree tree ->
+            def result = [:]
+            tree.visit { detail -> if (!detail.directory) result[detail.path] = detail.file }
+            result
+        }
+        def reference = classFiles(outputs['26.1'])
+        outputs.findAll { game, tree -> game != '26.1' }.each { game, tree ->
+            def candidate = classFiles(tree)
+            if (candidate.keySet() != reference.keySet()) {
+                throw new GradleException("The shared classes differ between 26.1 and $game")
+            }
+            reference.each { path, file ->
+                if (java.nio.file.Files.mismatch(file.toPath(), candidate[path].toPath()) != -1) {
+                    throw new GradleException("$path compiles differently on $game. Move the version-specific call into the renderer adapter.")
+                }
+            }
+        }
+        def baselineBackend = baseline.sourceSets.main.output.classesDirs.asFileTree.matching { include backendGlob }.singleFile
+        ['26.1.1', '26.1.2'].each { game ->
+            def backend = project(":$game").sourceSets.main.output.classesDirs.asFileTree.matching { include backendGlob }.singleFile
+            if (java.nio.file.Files.mismatch(baselineBackend.toPath(), backend.toPath()) != -1) {
+                throw new GradleException("The 26.1 renderer compiles differently on $game")
+            }
+        }
+    }
+}
+def bundle26 = tasks.register('bundle26', Jar) {
+    group = 'build'
+    description = 'Builds the single NeoForge JAR for all supported Minecraft 26.x releases.'
+    archiveBaseName = 'particlefxlib-neoforge-26.x'
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    reproducibleFileOrder = true
+    preserveFileTimestamps = false
+    inputs.file(buildFile)
+    inputs.properties(modVersion: project.version, minecraftRange: minecraftRange, neoForgeRange: neoForgeRange)
+    dependsOn verifySharedClasses
+    from baseline.sourceSets.main.output
+    ['26.2', '26.3'].each { game ->
+        from(project(":$game").sourceSets.main.output.classesDirs) {
+            include backendGlob
+            includeEmptyDirs = false
+        }
+    }
+    from new File(library, 'LICENSE')
+    from(new File(library, 'docs')) { into 'docs'; include '*.md' }
+    from(baseline.layout.buildDirectory.dir('generated/port/java/dev/particlefxlib/examples')) {
+        into 'examples/src/main/java/dev/particlefxlib/examples'
+    }
+    from(library) { include 'examples/README.md' }
+    from(library) {
+        include 'src/main/templates/META-INF/neoforge.mods.toml'
+        eachFile { path = 'META-INF/neoforge.mods.toml' }
+        includeEmptyDirs = false
+        filter { line -> line.replace('logoFile=', 'iconFile=').replace('[${neo_version},)', '${neo_version_range}') }
+        expand mod_version: project.version, loader_version_range: '[10,)',
+            neo_version_range: neoForgeRange, minecraft_version_range: minecraftRange
+    }
+}
+tasks.named('assemble') { dependsOn bundle26 }

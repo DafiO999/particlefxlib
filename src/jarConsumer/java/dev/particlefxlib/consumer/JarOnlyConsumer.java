@@ -1,5 +1,6 @@
 package dev.particlefxlib.consumer;
 
+import dev.particlefxlib.api.PixelParticle;
 import dev.particlefxlib.api.animation.OrbEffect;
 import dev.particlefxlib.api.client.OrbAnimationEngine;
 import dev.particlefxlib.api.client.Particles;
@@ -22,10 +23,26 @@ import dev.particlefxlib.examples.ShowcaseCatalog;
 import dev.particlefxlib.examples.ShowcasePlayer;
 import dev.particlefxlib.examples.ShowcaseAppearance;
 import dev.particlefxlib.examples.SimpleParticleCatalog;
+import dev.particlefxlib.examples.SpriteAttacks;
 import net.minecraft.world.phys.Vec3;
 
 /** Compile-only external client consumer: the main library JAR is its only library artifact. */
 public final class JarOnlyConsumer {
+    public static SpriteAttacks attackVisual(Vec3 origin, Vec3 impact) {
+        var preview = SpriteAttacks.play(SpriteAttacks.Attack.FROST_VOLLEY, origin, impact);
+        preview.close();
+        return SpriteAttacks.tour(origin, impact);
+    }
+
+    public static net.minecraft.client.particle.Particle pixelSprite(Vec3 center) {
+        return Particles.pixel(PixelParticle.RUNE_SHARD).size(.14f).life(30)
+            .velocity(new Vec3(.02,.04,0)).color(0xEADFFF).spawn(center);
+    }
+
+    public static net.minecraft.core.particles.SimpleParticleType pixelSpriteType() {
+        return PixelParticle.FROST_FLAKE.type();
+    }
+
     public static dev.particlefxlib.api.client.MagicLines experimentalLines(Vec3 center) {
         Particles.magicLines().referenceVortex().spawn(center).close();
         Particles.magicLines().pattern(dev.particlefxlib.api.animation.MagicLinePattern.REFERENCE_VORTEX).spawn(center).close();
@@ -76,6 +93,7 @@ public final class JarOnlyConsumer {
         ParticleAppearance.setBlur(1);
     }
     public static void pixelized(Vec3 center) {
+        Particles.orb(OrbStyle.MOTE).spawn(center);
         Particles.cloud().pixelization(1).spawn(center);
         Particles.orb(OrbStyle.GLOW.withPixelization(1)).trail(TrailStyle.RIBBON.withPixelization(2)).spawn(center);
         OrbAnimationEngine.play(ShowcaseEffects.STELLAR_BLOOM.withPixelization(1),center);
@@ -84,7 +102,7 @@ public final class JarOnlyConsumer {
     public static OrbEffect definition() { return ShowcaseEffects.CELESTIAL_ENGINE.withColor(0x85FFE6); }
     public static SharpnessBloom sharpnessExample(Vec3 center) { return SharpnessBloom.spawn(center); }
     public static ShowcasePlayer equalShowcases(Vec3 center) {return ShowcasePlayer.compare(ShowcaseCatalog.Variant.NEBULA,center);}
-    public static ShowcasePlayer simpleGrid(Vec3 center) {return ShowcasePlayer.compareSimple(SimpleParticleCatalog.Variant.FLOWING,center);}
+    public static ShowcasePlayer simpleGrid(Vec3 center) {return ShowcasePlayer.playSimple(SimpleParticleCatalog.Variant.FLOWING,center);}
     public static int configurableCloud(Vec3 center) {
         var cloud=Particles.cloud().color(0xBDA0E0).size(2.4).count(16).puffSize(.55f).life(80)
             .opacity(.4f).sharpness(.8f).stretch(1,.5,1).spread(.02).rise(.01)

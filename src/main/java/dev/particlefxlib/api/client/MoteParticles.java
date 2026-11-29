@@ -23,11 +23,12 @@ public final class MoteParticles {
         event.registerSpriteSet(ParticleTypes.QUALITY_MOTE.get(), set -> {
             sprites = set;
             return (SimpleParticleType type, ClientLevel level, double x, double y, double z, double dx, double dy, double dz) ->
-                new Mote(level, () -> new Vec3(x, y, z), () -> new Vec3(x + dx * 14, y + dy * 14, z + dz * 14), 0xBDA0F0, Vec3.ZERO, set);
+                new Mote(level, () -> new Vec3(x, y, z), () -> new Vec3(x + dx * 14, y + dy * 14, z + dz * 14), 0xBDA0F0, Vec3.ZERO, set)
+                    .style(OrbStyle.MOTE);
         });
     }
     public static void transfer(Supplier<Vec3> from, Supplier<Vec3> to, int color, Vec3 offset) {
-        transfer(from, to, color, offset, OrbStyle.DEFAULT);
+        transfer(from, to, color, offset, OrbStyle.MOTE);
     }
     public static void transfer(Supplier<Vec3> from, Supplier<Vec3> to, int color, Vec3 offset, OrbStyle style) {
         var mc = Minecraft.getInstance();
@@ -35,7 +36,7 @@ public final class MoteParticles {
             mc.particleEngine.add(new Mote(mc.level, from, to, color, offset, sprites).style(style));
     }
     public static void glint(Vec3 point, double strength, int color) {
-        glint(point, strength, color, OrbStyle.DEFAULT);
+        glint(point, strength, color, OrbStyle.MOTE);
     }
     public static void glint(Vec3 point, double strength, int color, OrbStyle style) {
         var mc = Minecraft.getInstance();
@@ -54,7 +55,7 @@ public final class MoteParticles {
         public final int color, returnWindow;
         public final OrbStyle style;
         public Recovery(AABB bounds, int color, int remaining) {
-            this(bounds, color, remaining, OrbStyle.DEFAULT);
+            this(bounds, color, remaining, OrbStyle.MOTE);
         }
         public Recovery(AABB bounds, int color, int remaining, OrbStyle style) {
             this.bounds = bounds; this.color = color; this.remaining = remaining;

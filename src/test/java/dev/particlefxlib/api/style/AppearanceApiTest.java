@@ -31,7 +31,7 @@ class AppearanceApiTest {
         assertEquals(1,OrbStyle.MIST.blur());
         assertEquals(.25f,TrailStyle.RIBBON.withSharpness(4).blur());
         assertEquals(1,ShowcaseAppearance.DEFAULT.blur());
-        assertEquals(0,ShowcaseAppearance.DEFAULT.pixelization());
+        assertEquals(1,ShowcaseAppearance.DEFAULT.pixelization());
     }
 
     @Test void namedValuesAndFluentEditsStayIndependentAndTheLastBlurOrSharpnessWins() {
@@ -45,7 +45,7 @@ class AppearanceApiTest {
             assertEquals(.25f,style.withSharpness(3).withBlur(4).sharpness());
             assertEquals(pixel,TrailStyle.RIBBON.withPixelization(pixel).withBlur(2).pixelization());
         }
-        assertEquals(0,OrbStyle.MIST.pixelization());
+        assertEquals(1,OrbStyle.MIST.pixelization());
     }
 
     @Test void globalBlurUsesTheSameControlAndKeepsPixelizationUntouched() {

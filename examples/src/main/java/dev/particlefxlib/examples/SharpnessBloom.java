@@ -10,23 +10,15 @@ import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 
-/** A seven-second bloom: hazy mist, crisp sparks, and beads sweeping from soft to sharp and back. */
+/** A seven-second bloom of layered mist, forked sparks and orbiting beads. */
 public final class SharpnessBloom implements AutoCloseable {
     public static final int DURATION = 140;
     private static final int[] COUNTS = {24, 24, 8, 8, 1};
     private static final OrbStyle[] FIXED = {
-        OrbStyle.GLOW, OrbStyle.SPARK.withSharpness(3.25f).withTrail(TrailStyle.RIBBON),
-        OrbStyle.MIST.withSharpness(.55f).withOpacity(.22f),
-        OrbStyle.RING.withSharpness(2.5f), OrbStyle.GLOW.withSharpness(.65f)
+        OrbStyle.GLOW.withTrail(new TrailStyle(12, .45f, .3f, 1.5f)),
+        OrbStyle.SPARK.withTrail(TrailStyle.RIBBON), OrbStyle.MIST.withOpacity(.22f),
+        OrbStyle.RING, OrbStyle.GLOW
     };
-    private static final OrbStyle[] SWEEP = new OrbStyle[DURATION + 1];
-    static {
-        var wake = new TrailStyle(12, .45f, .3f, 1.5f);
-        for (int age = 0; age <= DURATION; age++) {
-            double pulse = Math.sin(Math.PI * age / DURATION);
-            SWEEP[age] = OrbStyle.GLOW.withTrail(wake).withSharpness((float) (.5 + 3 * pulse * pulse));
-        }
-    }
 
     private final List<SoftOrbParticle> particles = new ArrayList<>();
 
@@ -62,7 +54,7 @@ public final class SharpnessBloom implements AutoCloseable {
             lifetime = DURATION;
             baseSize = switch (kind) { case 0 -> .15f; case 1 -> .14f; case 2 -> .55f; case 3 -> .22f; default -> .48f; };
             quadSize = baseSize;
-            style(kind == 0 ? SWEEP[0] : FIXED[kind]);
+            style(FIXED[kind]);
             int rgb = switch (kind) {
                 case 0 -> blend(0x54EAD8, 0x9DCFFF, index / 23f);
                 case 1 -> blend(0xFFD48B, 0xFF9EB6, index / 23f);
@@ -87,7 +79,6 @@ public final class SharpnessBloom implements AutoCloseable {
             setPos(center.x + Math.cos(theta) * radius, center.y + Math.sin(theta) * radius * .78, center.z + z);
             quadSize = baseSize * (float) (.92 + .08 * Math.sin(spin * 2 + index));
             alpha = (float) (smooth(age / 16.) * smooth((DURATION - age) / 30.));
-            if (kind == 0) style(SWEEP[age]); // Shared precomputed styles; no per-tick style allocations.
         }
     }
 

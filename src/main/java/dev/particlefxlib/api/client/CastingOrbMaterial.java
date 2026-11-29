@@ -6,7 +6,6 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import java.io.IOException;
 import dev.particlefxlib.ParticleFXLib;
 import dev.particlefxlib.api.style.OrbStyle;
-import dev.particlefxlib.api.style.ParticleAppearance;
 import dev.particlefxlib.internal.render.AppearanceData;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -18,20 +17,20 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 
-/** One shared, soft flowing surface for tracked projectiles, independent of particle settings. */
+/** Uses the same authored sprite sheet for tracked projectiles and native particles. */
 @EventBusSubscriber(modid = ParticleFXLib.ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class CastingOrbMaterial {
     private static ShaderInstance shader;
     public static final ResourceLocation SOFT = ResourceLocation.fromNamespaceAndPath(ParticleFXLib.ID,"textures/particle/soft_orb.png");
     public static final ResourceLocation AIR = ResourceLocation.fromNamespaceAndPath(ParticleFXLib.ID,"textures/particle/air_orb.png");
-    private static final RenderType SOFT_TYPE = material("soft", SOFT);
-    private static final RenderType AIR_TYPE = material("air", AIR);
+    static final ResourceLocation MATERIAL_SHEET = ResourceLocation.fromNamespaceAndPath(ParticleFXLib.ID,"textures/particle/materials.png");
+    private static final RenderType TYPE = material();
 
-    private static RenderType material(String name, ResourceLocation texture) {
-        return RenderType.create("particlefxlib_casting_orb_"+name,DefaultVertexFormat.NEW_ENTITY,VertexFormat.Mode.QUADS,1536,true,true,
+    private static RenderType material() {
+        return RenderType.create("particlefxlib_casting_orb",DefaultVertexFormat.NEW_ENTITY,VertexFormat.Mode.QUADS,1536,true,true,
             RenderType.CompositeState.builder()
                 .setShaderState(new RenderStateShard.ShaderStateShard(() -> shader))
-                .setTextureState(new RenderStateShard.TextureStateShard(texture,false,false))
+                .setTextureState(new RenderStateShard.TextureStateShard(MATERIAL_SHEET,false,false))
                 .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
                 .setCullState(RenderStateShard.NO_CULL)
                 .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
@@ -44,7 +43,7 @@ public final class CastingOrbMaterial {
     public static boolean ready() { return shader != null; }
 
     public static void draw(PoseStack.Pose pose, MultiBufferSource buffers, float size, int color, int entityId, boolean air) {
-        draw(pose, buffers, size, color, entityId, air, OrbStyle.DEFAULT);
+        draw(pose, buffers, size, color, entityId, air, air ? OrbStyle.SPARK : OrbStyle.DEFAULT);
     }
 
     public static void draw(PoseStack.Pose pose, MultiBufferSource buffers, float size, int color, int entityId, OrbStyle style) {
@@ -54,11 +53,7 @@ public final class CastingOrbMaterial {
     public static void draw(PoseStack.Pose pose, MultiBufferSource buffers, float size, int color, int entityId,
                             boolean air, OrbStyle style) {
         java.util.Objects.requireNonNull(style, "style");
-        if (shader != null) {
-            shader.getUniform("Sharpness").set(ParticleAppearance.sharpness());
-            shader.getUniform("Pixelization").set(ParticleAppearance.pixelization());
-        }
-        var vertices=buffers.getBuffer(air ? AIR_TYPE : SOFT_TYPE);
+        var vertices=buffers.getBuffer(TYPE);
         int seed=Math.floorMod(entityId*1597,4096);
         int metadata=AppearanceData.pack(seed,255+style.shape().code()*256,AppearanceData.sharpnessCode(style.sharpness()));
         float pixelOffset=AppearanceData.pixelizationOffset(style.pixelization());

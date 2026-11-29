@@ -15,11 +15,12 @@ public final class SoftOrbVolumes {
     private static final Surface FULL=patches(256,128), REDUCED=patches(128,64);
     // Internal shader surface material; it preserves painted colors without a milky orb center.
     private static final int PAINTED_SURFACE=5;
+    private static final int GLOW_SURFACE=7;
 
     /** One continuous upper hemisphere, with its equator fixed to the horizontal base plane. */
     public static boolean hemisphere(VertexConsumer vertices,Vec3 eye,Vec3 base,float radius,
                                      int color,float opacity,OrbStyle style,boolean reduced) {
-        return surface(vertices,eye,base,radius,normal->color,opacity,style,reduced,OrbStyle.Shape.GLOW.code());
+        return surface(vertices,eye,base,radius,normal->color,opacity,style,reduced,GLOW_SURFACE);
     }
 
     /**

@@ -1,17 +1,11 @@
 #version 150
 
 #moj_import <fog.glsl>
-#moj_import <particlefxlib:orb_flow.glsl>
 #moj_import <particlefxlib:orb_shapes.glsl>
-#moj_import <particlefxlib:orb_sharpness.glsl>
-#moj_import <particlefxlib:orb_pixelization.glsl>
 #moj_import <particlefxlib:reference_vortex.glsl>
 
 uniform sampler2D Sampler0;
 uniform vec4 ColorModulator;
-uniform float GameTime;
-uniform float Sharpness;
-uniform vec4 OrbSpriteBounds;
 uniform float FogStart;
 uniform float FogEnd;
 uniform vec4 FogColor;
@@ -31,11 +25,8 @@ uniform sampler2D OpaqueDepth;
 in float vertexDistance;
 in vec2 texCoord0;
 in vec4 vertexColor;
-flat in vec2 flowStyle;
-flat in int orbShape;
-flat in float edgeSharpness;
-flat in vec4 mistState;
-flat in float pixelization;
+flat in int material;
+flat in int frame;
 out vec4 fragColor;
 
 vec4 frontColors[5];
@@ -57,38 +48,24 @@ void frontLayer(vec4 color, float depth) {
 
 void main() {
     vec4 color;
-    vec2 uv = orb_pixel_uv(texCoord0, pixelization);
-    if (orbShape > 0) {
-        color = orb_shape(uv, vertexColor.rgb, orbShape, mistState);
-    } else if (flowStyle.x >= 0.0) {
-        float phase = flowStyle.x*6.2831853072;
-        float time = GameTime*1507.9644737+phase;
-        OrbFlow flow = orb_flow((uv-0.5)*5.4,time,GameTime*376.9911184+phase,0.05+0.20*flowStyle.y);
-        vec2 profileUv = mix(OrbSpriteBounds.xy,OrbSpriteBounds.zw,vec2(0.5+orb_profile(flow),0.5));
-        vec3 milk = texture(Sampler0,profileUv).rgb;
-        color = vec4(orb_flow_color(milk,vertexColor.rgb,flow),orb_opacity(flow));
-    } else if (flowStyle.x < -3.5) {
-        color = reference_vortex_glow(texCoord0, vertexColor.rgb, pixelization);
-    } else if (flowStyle.x < -2.5) {
-        color = reference_vortex(texCoord0, vertexColor.rgb, pixelization);
-    } else if (flowStyle.x < -1.5) {
-        // A continuous Gaussian cross-section keeps long wakes wispy rather
-        // than turning their bright centers into solid, hard-edged ribbons.
-        float crossSection = abs(uv.x*2.0-1.0);
-        float feather = exp(-5.5*crossSection*crossSection)*(1.0-smoothstep(0.72,1.0,crossSection));
-        color = vec4(mix(vec3(1.0),vertexColor.rgb,0.65),feather);
+    if (material == 1026) {
+        color = reference_vortex_glow(texCoord0, vertexColor.rgb);
+    } else if (material == 1025) {
+        color = reference_vortex(texCoord0, vertexColor.rgb);
+    } else if (material >= 1032 && material < 1040) {
+        int tile = int(floor(texCoord0.y));
+        int shape = material - 1032;
+        vec2 uv = vec2(fract(texCoord0.y), texCoord0.x);
+        color = orb_sprite(Sampler0, uv, vertexColor.rgb, shape, (frame + tile) & 3);
+        color.a = min(1.0, color.a * 1.5);
+    } else if (material == 1024 || (material & 16384) == 0) {
+        color = orb_pixel_wake(texCoord0, vertexColor.rgb);
     } else {
-        vec2 atlasUv = texCoord0;
-        if (pixelization > 0.0) {
-            vec2 localUv = (texCoord0 - OrbSpriteBounds.xy) / (OrbSpriteBounds.zw - OrbSpriteBounds.xy);
-            atlasUv = mix(OrbSpriteBounds.xy, OrbSpriteBounds.zw, orb_pixel_uv(localUv, pixelization));
-        }
-        color = texture(Sampler0, atlasUv);
-    // Match the large orbs: a milky core with the quality tint strongest at the soft edge.
-    float tint = 0.18 + 0.82 * (1.0 - smoothstep(0.55, 0.98, color.a));
-    color.rgb *= mix(vec3(1.0), vertexColor.rgb, tint);
+        int shape = (material >> 8) & 7;
+        color = shape == 5 || shape == 7 ? orb_volume(texCoord0, vertexColor.rgb, shape == 5)
+            : orb_sprite(Sampler0, texCoord0, vertexColor.rgb, shape, frame);
     }
-    color.a = orb_edge_alpha(color.a, edgeSharpness, Sharpness) * vertexColor.a;
+    color.a *= vertexColor.a;
     color *= ColorModulator;
     // Vanilla cuts off at 10% alpha, clipping the blur. Keep the sprite's faint outer pixels.
     if (color.a < 0.001) discard;

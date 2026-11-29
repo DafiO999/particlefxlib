@@ -7,7 +7,7 @@ package dev.particlefxlib.api.style;
 public record MagicLineStyle(float length,float amplitude,float width,int strands,float speed,
                              int life,int color,float sharpness,float pixelization,long seed) {
     /** Eight-block cyan current, seven strands, .065-block half-width, lasting eight seconds. */
-    public static final MagicLineStyle DEFAULT=new MagicLineStyle(8,1.25f,.065f,7,1,160,0x39DFFF,1,0,42);
+    public static final MagicLineStyle DEFAULT=new MagicLineStyle(8,1.25f,.065f,7,1,160,0x39DFFF,1,Pixelization.MINECRAFT,42);
 
     public MagicLineStyle {
         range("Length",length,1,16);range("Amplitude",amplitude,0,4);range("Width",width,.01f,.25f);
@@ -40,7 +40,7 @@ public record MagicLineStyle(float length,float amplitude,float width,int strand
     public MagicLineStyle withSharpness(float value) {return copy(length,amplitude,width,strands,speed,life,color,value,pixelization,seed);}
     /** Local blur .25..4, matching the menu; reciprocal of sharpness. Last setter wins. */
     public MagicLineStyle withBlur(float value) {return withSharpness(1/ParticleAppearance.checkedBlur(value));}
-    /** Local pixelization 0..4, default 0 (smooth). Does not change engine settings. */
+    /** Stores a legacy grid value from 0 to 4. The ribbon uses its authored grid. */
     public MagicLineStyle withPixelization(float value) {return copy(length,amplitude,width,strands,speed,life,color,sharpness,value,seed);}
     /** Deterministic variation seed, any long. Default 42. */
     public MagicLineStyle withSeed(long value) {return copy(length,amplitude,width,strands,speed,life,color,sharpness,pixelization,value);}

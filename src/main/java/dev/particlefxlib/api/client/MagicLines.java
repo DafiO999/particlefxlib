@@ -143,9 +143,9 @@ public final class MagicLines implements AutoCloseable {
         public Builder flowerFlow() {return pattern(MagicLinePattern.FLOWER_FLOW);}
         /** Three tilted rings with rotating gaps and highlights. Speed 0 freezes the rings. */
         public Builder spinningRings() {return pattern(MagicLinePattern.SPINNING_RINGS);}
-        /** Reference-inspired flower, flowing current and counter-rotating rings together. */
+        /** Flower, flowing current and counter-rotating rings together. */
         public Builder bloomCurrent() {return pattern(MagicLinePattern.BLOOM_CURRENT);}
-        /** Reference's large left curl, broad fluid cyan body, rising tip and detached wisps. */
+        /** A rising braid with a broad middle and two outer wisps. Speed 0 freezes the rotation. */
         public Builder referenceVortex() {return pattern(MagicLinePattern.REFERENCE_VORTEX);}
         /** Immutable settings to copy, replacing all current appearance and motion settings. */
         public Builder style(MagicLineStyle value) {style=Objects.requireNonNull(value,"style");return this;}
@@ -167,7 +167,7 @@ public final class MagicLines implements AutoCloseable {
         public Builder sharpness(float value) {style=style.withSharpness(value);return this;}
         /** Local blur .25..4, same scale as the debug menu. Last sharpness/blur setter wins. */
         public Builder blur(float value) {style=style.withBlur(value);return this;}
-        /** Local pixelization 0..4; default 0 (smooth). */
+        /** Stores a legacy grid value from 0 to 4. The ribbon uses its authored bands. */
         public Builder pixelization(float value) {style=style.withPixelization(value);return this;}
         /** Deterministic variation seed; default 42. */
         public Builder seed(long value) {style=style.withSeed(value);return this;}

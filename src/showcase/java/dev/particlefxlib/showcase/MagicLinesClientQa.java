@@ -41,7 +41,7 @@ final class MagicLinesClientQa {
             button(mc,"bloom_current").onPress();
             require(!button(mc,"experimental").active && !button(mc,"bloom_current").active,"Experimental selection missing");
             require(button(mc,"flower_flow").active && button(mc,"spinning_rings").active && button(mc,"magic_lines").active,"New presets missing");
-            require(mc.screen.children().stream().filter(AbstractSliderButton.class::isInstance).count()==2,"Appearance controls missing");
+            require(mc.screen.children().stream().noneMatch(AbstractSliderButton.class::isInstance),"The particle menu exposed appearance controls");
             LogUtils.getLogger().info("MAGIC LINES QA: experimental menu selected");
         }
         if(frame==10)Screenshot.grab(mc.gameDirectory,"particle-magic-lines-menu.png",mc.getMainRenderTarget(),message -> {});
@@ -133,11 +133,11 @@ final class MagicLinesClientQa {
             mc.setScreen(new ShowcaseDebugMenu());button(mc,"experimental").onPress();
             require(!button(mc,"reference_vortex").active,"Reference effect must be selected initially");
         }
-        if(frame==5)Screenshot.grab(mc.gameDirectory,"particle-reference-vortex-menu.png",mc.getMainRenderTarget(),message -> {});
+        if(frame==5)capture(mc,"particle-reference-vortex-menu");
         if(frame==10) {button(mc,"play").onPress();require(ShowcaseDebug.isPlaying(),"Reference Play failed");}
         if(frame==65) {
             require(ReferenceVortexRenderer.qaDraws()>100,"Fluid ribbons did not render");
-            Screenshot.grab(mc.gameDirectory,"particle-reference-vortex.png",mc.getMainRenderTarget(),message -> {});
+            capture(mc,"particle-reference-vortex");
         }
         if(frame==180) {
             require(!ShowcaseDebug.isPlaying(),"Reference preview failed to expire");
@@ -171,6 +171,13 @@ final class MagicLinesClientQa {
             require(ParticleAppearance.sharpness()==1 && ParticleAppearance.pixelization()==0,"Reference changed engine appearance");
             LogUtils.getLogger().info("REFERENCE VORTEX QA PASS: menu/Play/Stop; flowing shader and loop/current rendered; expiry; immutable snapshots; Blur/Pixel; Decreased/Minimal; range; frozen lifetime; scoped cleanup");
             mc.stop();
+        }
+    }
+
+    private static void capture(Minecraft mc,String name) {
+        String requested=System.getProperty("particlefxlib.showcase.capture","all");
+        if(requested.equals("all") || requested.equals(name)) {
+            Screenshot.grab(mc.gameDirectory,name+".png",mc.getMainRenderTarget(),message -> {});
         }
     }
     private static void refine(int frame,Minecraft mc) {

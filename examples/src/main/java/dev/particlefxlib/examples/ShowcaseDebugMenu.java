@@ -1,15 +1,13 @@
 package dev.particlefxlib.examples;
 
-import dev.particlefxlib.api.style.ParticleAppearance;
+import dev.particlefxlib.api.PixelParticle;
 import dev.particlefxlib.api.animation.MagicLinePattern;
 import dev.particlefxlib.examples.ShowcaseCatalog.Variant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.DoubleConsumer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
@@ -20,13 +18,20 @@ public final class ShowcaseDebugMenu extends Screen {
     private static Variant selected=Variant.ORBITS;
     private static SimpleParticleCatalog.Variant selectedSimple=SimpleParticleCatalog.Variant.FLOWING;
     private static MagicLinePattern selectedExperimental=MagicLinePattern.REFERENCE_VORTEX;
-    private enum Category {ANIMATIONS,SIMPLE,EXPERIMENTAL}
+    private static PixelParticle selectedSprite=PixelParticle.CINDER;
+    private static SpriteAttacks.Attack selectedAttack;
+    private enum Category {
+        ANIMATIONS("animations"), SIMPLE("simple"), EXPERIMENTAL("experimental"), SPRITES("sprites");
+
+        private final String key;
+        Category(String key) {this.key=key;}
+    }
     private static Category category=Category.ANIMATIONS;
-    private static ShowcaseAppearance appearance=ShowcaseAppearance.DEFAULT;
     private final List<Button> themes=new ArrayList<>();
     private Button stop;
     private Component error;
     private int top;
+    private int actionsY;
 
     public ShowcaseDebugMenu() {super(Component.translatable("particlefxlib.debug.title"));}
 
@@ -35,13 +40,30 @@ public final class ShowcaseDebugMenu extends Screen {
         int span=Math.min(310,width-16),left=(width-span)/2,gap=6;
         int half=(span-gap)/2,quarter=(span-gap*3)/4,third=(span-gap*2)/3;
         top=(height-236)/2+44;
-        addRenderableWidget(Button.builder(Component.translatable("particlefxlib.debug.animations"),b -> {category=Category.ANIMATIONS;rebuildWidgets();})
-            .bounds(left,top-26,third,20).build()).active=category!=Category.ANIMATIONS;
-        addRenderableWidget(Button.builder(Component.translatable("particlefxlib.debug.simple"),b -> {category=Category.SIMPLE;rebuildWidgets();})
-            .bounds(left+third+gap,top-26,third,20).build()).active=category!=Category.SIMPLE;
-        addRenderableWidget(Button.builder(Component.translatable("particlefxlib.debug.experimental"),b -> {category=Category.EXPERIMENTAL;rebuildWidgets();})
-            .bounds(left+2*(third+gap),top-26,third,20).build()).active=category!=Category.EXPERIMENTAL;
-        if(category==Category.EXPERIMENTAL) {
+        int tabX=left;
+        for(var tab:Category.values()) {
+            int tabWidth=quarter+switch(tab) {case SIMPLE -> 9;case SPRITES -> -9;default -> 0;};
+            addRenderableWidget(Button.builder(Component.translatable("particlefxlib.debug."+tab.key),
+                b -> {category=tab;rebuildWidgets();}).bounds(tabX,top-26,tabWidth,20).build()).active=category!=tab;
+            tabX+=tabWidth+gap;
+        }
+        if(category==Category.SPRITES) {
+            for(var kind:PixelParticle.values()) {
+                int index=kind.ordinal();
+                String key="particlefxlib.debug.sprite."+kind.name().toLowerCase(Locale.ROOT);
+                themes.add(addRenderableWidget(Button.builder(Component.translatable(key),b -> {selectedSprite=kind;selectedAttack=null;refresh();})
+                    .bounds(left+(index%2)*(half+gap),top+(index/2)*22,half,20)
+                    .tooltip(Tooltip.create(Component.translatable(key+".help"))).build()));
+            }
+            for(var attack:SpriteAttacks.Attack.values()) {
+                int index=attack.ordinal();
+                String key="particlefxlib.debug.attack."+attack.name().toLowerCase(Locale.ROOT);
+                themes.add(addRenderableWidget(Button.builder(Component.translatable(key),b -> {selectedAttack=attack;refresh();})
+                    .bounds(left+(index%2)*(half+gap),top+64+(index/2)*22,half,20)
+                    .tooltip(Tooltip.create(Component.translatable(key+".help"))).build()));
+            }
+        }
+        else if(category==Category.EXPERIMENTAL) {
             for(var pattern:MagicLinePattern.values()) {
                 int index=pattern.ordinal();
                 themes.add(addRenderableWidget(Button.builder(Component.translatable("particlefxlib.debug."+pattern.key()),
@@ -63,12 +85,12 @@ public final class ShowcaseDebugMenu extends Screen {
                 .tooltip(Tooltip.create(Component.literal(variant.description))).build();
             themes.add(addRenderableWidget(button));
         }
-        int slidersY=top+134;
-        addRenderableWidget(new AppearanceSlider(left,slidersY,half,"blur",ShowcaseAppearance.MIN_BLUR,
-            ShowcaseAppearance.MAX_BLUR,appearance.blur(),v -> appearance=new ShowcaseAppearance((float)v,appearance.pixelization())));
-        addRenderableWidget(new AppearanceSlider(left+half+gap,slidersY,half,"pixel",ParticleAppearance.MIN_PIXELIZATION,
-            ParticleAppearance.MAX_PIXELIZATION,appearance.pixelization(),v -> appearance=new ShowcaseAppearance(appearance.blur(),(float)v)));
-        int actionsY=slidersY+26;
+        actionsY=top+switch(category) {
+            case ANIMATIONS -> 140;
+            case SIMPLE -> 108;
+            case EXPERIMENTAL -> 114;
+            case SPRITES -> 116;
+        };
         addRenderableWidget(Button.builder(Component.translatable("particlefxlib.debug.play"),b -> play(false))
             .bounds(left,actionsY,quarter,20).build());
         addRenderableWidget(Button.builder(Component.translatable("particlefxlib.debug.all"),b -> play(true))
@@ -81,16 +103,23 @@ public final class ShowcaseDebugMenu extends Screen {
     }
 
     private void refresh() {
-        int selectedIndex=switch(category) {case ANIMATIONS -> selected.ordinal();case SIMPLE -> selectedSimple.ordinal();case EXPERIMENTAL -> selectedExperimental.ordinal();};
+        int selectedIndex=switch(category) {
+            case ANIMATIONS -> selected.ordinal();
+            case SIMPLE -> selectedSimple.ordinal();
+            case EXPERIMENTAL -> selectedExperimental.ordinal();
+            case SPRITES -> selectedAttack==null ? selectedSprite.ordinal() : PixelParticle.values().length+selectedAttack.ordinal();
+        };
         for(int i=0;i<themes.size();i++)themes.get(i).active=i!=selectedIndex;
         stop.active=ShowcaseDebug.isPlaying();error=null;
     }
 
     private void play(boolean all) {
         error=switch(category) {
-            case SIMPLE -> ShowcaseDebug.playSimpleStyled(selectedSimple,appearance,all);
-            case ANIMATIONS -> ShowcaseDebug.playStyled(selected,appearance,all);
-            case EXPERIMENTAL -> ShowcaseDebug.playMagicLines(selectedExperimental,appearance,all);
+            case SIMPLE -> ShowcaseDebug.playSimple(selectedSimple,all);
+            case ANIMATIONS -> ShowcaseDebug.play(selected,all);
+            case EXPERIMENTAL -> ShowcaseDebug.playMagicLines(selectedExperimental,all);
+            case SPRITES -> selectedAttack==null ? ShowcaseDebug.playSprites(selectedSprite,all)
+                : ShowcaseDebug.playAttacks(selectedAttack,all);
         };
         if(error==null)onClose();
     }
@@ -102,11 +131,14 @@ public final class ShowcaseDebugMenu extends Screen {
         if(category==Category.SIMPLE) {
             graphics.drawCenteredString(font,Component.translatable("particlefxlib.debug.simple.rows"),width/2,top+86,0xCCCCCC);
         }
+        if(category==Category.SPRITES) {
+            graphics.drawCenteredString(font,Component.translatable("particlefxlib.debug.attacks"),width/2,top+49,0xCCCCCC);
+        }
         if(category==Category.EXPERIMENTAL) {
             graphics.drawCenteredString(font,Component.translatable("particlefxlib.debug."+selectedExperimental.key()+".detail"),width/2,top+76,0x9FEAFF);
             graphics.drawCenteredString(font,Component.translatable("particlefxlib.debug.magic_lines.life"),width/2,top+92,0xCCCCCC);
         }
-        if(error!=null)graphics.drawCenteredString(font,error,width/2,top+184,0xFF8888);
+        if(error!=null)graphics.drawCenteredString(font,error,width/2,actionsY+24,0xFF8888);
     }
 
     @Override public boolean keyPressed(int keyCode,int scanCode,int modifiers) {
@@ -114,22 +146,4 @@ public final class ShowcaseDebugMenu extends Screen {
         return super.keyPressed(keyCode,scanCode,modifiers);
     }
 
-    private final class AppearanceSlider extends AbstractSliderButton {
-        private final String key;
-        private final float min,max;
-        private final DoubleConsumer changed;
-
-        AppearanceSlider(int x,int y,int width,String key,float min,float max,float initial,DoubleConsumer changed) {
-            super(x,y,width,20,Component.empty(),(initial-min)/(max-min));
-            this.key=key;this.min=min;this.max=max;this.changed=changed;
-            setTooltip(Tooltip.create(Component.translatable("particlefxlib.debug."+key+".help",min,max)));
-            updateMessage();
-        }
-
-        private float current() {return Math.clamp(Math.round((min+(max-min)*value)*100)/100f,min,max);}
-        @Override protected void updateMessage() {
-            setMessage(Component.translatable("particlefxlib.debug."+key,String.format(Locale.ROOT,"%.2f",current())));
-        }
-        @Override protected void applyValue() {changed.accept(current());error=null;}
-    }
 }

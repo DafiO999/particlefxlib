@@ -22,7 +22,6 @@ import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.resources.ResourceLocation;
@@ -58,9 +57,7 @@ public class SoftOrbParticle extends TextureSheetParticle {
             // this queue once after clouds instead of stamping depth through faint glows.
             if (!drawingLate) return null;
             RenderSystem.setShader(() -> shader);
-            shader.getUniform("Sharpness").set(ParticleAppearance.sharpness());
-            shader.getUniform("Pixelization").set(ParticleAppearance.pixelization());
-            RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_PARTICLES);
+            RenderSystem.setShaderTexture(0, CastingOrbMaterial.MATERIAL_SHEET);
             RenderSystem.enableBlend(); RenderSystem.defaultBlendFunc(); RenderSystem.depthMask(false);
             return tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
         }
@@ -180,9 +177,9 @@ public class SoftOrbParticle extends TextureSheetParticle {
             var wake = style.trail();
             if(wake.enabled()) {
                 float wakeAlpha=alpha*wake.opacity()*Math.clamp(quadSize/.28f,.35f,1)*trailStrength();
-                renderedTrail |= SoftSpellPaths.trail(vertices,camera.getPosition(),trail,partialTick,
+                renderedTrail |= SoftSpellPaths.materialTrail(vertices,camera.getPosition(),trail,partialTick,
                     quadSize*wake.width(),qaColor(),wakeAlpha,trailTicks(),wake.taper(),
-                    Math.clamp(style.sharpness()*wake.sharpness(),.25f,4f),Math.max(style.pixelization(),wake.pixelization()));
+                    style.shape(),flowSeed);
             }
             var head=trail.sample(partialTick,0);
             x=xo=head.x();y=yo=head.y();z=zo=head.z();
@@ -219,7 +216,7 @@ public class SoftOrbParticle extends TextureSheetParticle {
         });
         event.registerSpriteSet(ParticleTypes.AIR_SPARK.get(), sprites ->
             (SimpleParticleType type, ClientLevel level, double x, double y, double z, double dx, double dy, double dz) ->
-                new SoftOrbParticle(level, x, y, z, dx, dy, dz, sprites));
+                new SoftOrbParticle(level, x, y, z, dx, dy, dz, sprites).style(OrbStyle.SPARK));
     }
     @SubscribeEvent public static void registerShader(RegisterShadersEvent event) throws IOException {
         event.registerShader(new ShaderInstance(event.getResourceProvider(),

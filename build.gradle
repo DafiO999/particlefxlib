@@ -5,7 +5,9 @@ plugins {
 }
 
 group = 'dev.particlefxlib'
-version = providers.gradleProperty('particlefxlib_version').getOrElse('0.1.4')
+def libraryProperties = new Properties()
+file('gradle.properties').withInputStream { libraryProperties.load(it) }
+version = gradle.startParameter.projectProperties.getOrDefault('particlefxlib_version', libraryProperties.particlefxlib_version)
 base { archivesName = 'particlefxlib' }
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -49,6 +51,7 @@ neoForge {
             systemProperty 'particlefxlib.qa.scene', providers.gradleProperty('particleLibraryQaScene').getOrElse('materials')
             systemProperty 'particlefxlib.showcase', showcaseEnabled.toString()
             systemProperty 'particlefxlib.showcase.scene', providers.gradleProperty('particleShowcaseScene').getOrElse('all')
+            systemProperty 'particlefxlib.showcase.capture', providers.gradleProperty('qaCapture').getOrElse('all')
         }
         server { server(); programArgument '--nogui' }
         serverSmoke {
@@ -147,7 +150,7 @@ publishing {
             from components.java
             pom {
                 name = 'ParticleFXLib'
-                description = 'Soft particles, configurable trails and deterministic orb effects for NeoForge 1.21.1.'
+                description = 'Animated pixel particles, expressive trails and deterministic effects for NeoForge 1.21.1.'
                 licenses {
                     license { name = 'MIT License'; url = 'https://opensource.org/license/mit'; distribution = 'repo' }
                 }

@@ -37,7 +37,7 @@ def verifyRelease = tasks.register('verifyRelease') {
             if (jar.entries().toList().any { it.name.startsWith('assets/particlefxlib/shaders/') &&
                 it.name.tokenize('/').last().startsWith('qa_') })
                 throw new GradleException('Do not ship frozen reference shaders in the mod JAR.')
-            for (def example : ['ShowcaseEffects', 'AuroraHelix', 'StellarBloom', 'SharpnessBloom', 'ShowcaseCatalog', 'SimpleParticleCatalog', 'ShowcaseAppearance', 'ShowcasePlayer', 'ShowcaseDebug', 'ShowcaseDebugMenu', 'ExampleCommands']) {
+            for (def example : ['ShowcaseEffects', 'AuroraHelix', 'StellarBloom', 'SharpnessBloom', 'SpriteAttacks', 'ShowcaseCatalog', 'SimpleParticleCatalog', 'ShowcaseAppearance', 'ShowcasePlayer', 'ShowcaseDebug', 'ShowcaseDebugMenu', 'ExampleCommands']) {
                 if (jar.getEntry("dev/particlefxlib/examples/${example}.class") == null ||
                     jar.getEntry("examples/src/main/java/dev/particlefxlib/examples/${example}.java") == null)
                     throw new GradleException("Main JAR must include callable and readable example: $example")
@@ -59,6 +59,13 @@ def verifyRelease = tasks.register('verifyRelease') {
             for (def api : ['client/ParticleEmitter', 'style/LifetimeCurves', 'style/FloatCurve', 'style/ColorGradient', 'network/NetworkEffects', 'client/MagicLines', 'style/MagicLineStyle', 'animation/MagicLinePattern'])
                 if (jar.getEntry("dev/particlefxlib/api/${api}.class") == null)
                     throw new GradleException("Main JAR must include the public API: $api")
+            if (jar.getEntry('assets/particlefxlib/textures/particle/materials.png') == null)
+                throw new GradleException('Main JAR must include the authored particle material sheet.')
+            for (def sprite : ['cinder', 'frost_flake', 'glowspore', 'rune_shard']) {
+                if (jar.getEntry("assets/particlefxlib/particles/${sprite}.json") == null ||
+                    (0..3).any { jar.getEntry("assets/particlefxlib/textures/particle/${sprite}_${it}.png") == null })
+                    throw new GradleException("Main JAR must include all frames for $sprite.")
+            }
         }
         new ZipFile(tasks.named('sourcesJar', Jar).get().archiveFile.get().asFile).withCloseable { jar ->
             if (jar.getEntry('examples/src/main/java/dev/particlefxlib/examples/ShowcaseEffects.java') == null ||
@@ -87,21 +94,25 @@ def compileJarConsumer = tasks.register('compileJarConsumerJava', JavaCompile) {
 }
 tasks.named('check') { dependsOn compileJarConsumer }
 
+def releaseArchives = ['jar', 'sourcesJar', 'examplesZip'].collect { tasks.named(it) }
+def portJar = file("ports/neoforge-26/build/libs/particlefxlib-neoforge-26.x-${project.version}.jar")
+def manifestFile = file('curseforge/release-manifest.json')
+
 def prepare = tasks.register('prepareCurseForgeRelease', Copy) {
     group = 'distribution'
     description = 'Prepares the local CurseForge files and checksummed release manifest.'
-    dependsOn tasks.named('build'), tasks.named('examplesZip')
-    from tasks.named('jar')
-    from tasks.named('sourcesJar')
-    from tasks.named('examplesZip')
+    dependsOn tasks.named('build')
+    from releaseArchives
+    from portJar
     into 'curseforge/files'
+    inputs.file(portJar)
+    outputs.file(manifestFile)
     inputs.files('curseforge/icon.png', 'curseforge/summary.txt', 'curseforge/description.md', 'curseforge/release-notes.md')
     inputs.files(fileTree('curseforge/screenshots'))
     inputs.file('curseforge/media/showcase-banner.gif')
     doLast {
         def screenshots = ['01-celestial-engine.png','02-aurora-helix.png','03-stellar-bloom.png',
             '04-colored-mist.png','05-sharpness-comparison.png','06-sharpness-bloom.png','07-pixelization.png']
-        def featuredScreenshots = ['07-pixelization.png']
         for (def name : screenshots)
             if (!file("curseforge/screenshots/$name").isFile()) throw new GradleException("Missing native screenshot: $name")
         for (def name : screenshots.drop(3)) {
@@ -117,20 +128,24 @@ def prepare = tasks.register('prepareCurseForgeRelease', Copy) {
             throw new GradleException('The description banner must be an 840 by 160 three-scene GIF (within the 850-pixel limit).')
         if (banner.length() >= 2000000)
             throw new GradleException('The description banner must be smaller than 2 MB.')
+        def archiveNames = releaseArchives.collect { it.get().archiveFile.get().asFile.name } + portJar.name
+        def archivePaths = archiveNames.collect { "files/$it" }
+        def (mainFile, sourceFile, examplesFile, portFile) = archivePaths
         def assets = [file('curseforge/icon.png'), file('curseforge/summary.txt'), file('curseforge/description.md'),
             file('curseforge/release-notes.md'), banner, *fileTree('curseforge/screenshots').files.sort { it.path },
-            *[tasks.named('jar'),tasks.named('sourcesJar'),tasks.named('examplesZip')].collect {
-                file("curseforge/files/${it.get().archiveFile.get().asFile.name}") }]
+            *archivePaths.collect { file("curseforge/$it") }]
         def manifest = [name:'ParticleFXLib', author:'BuildWithoutReason', license:'MIT',
             version:project.version.toString(), minecraft:'1.21.1', neoForgeMinimum:project.neo_version,
             java:21, published:false,
             releaseType:'release', modLoader:'NeoForge', changelog:'release-notes.md',
-            mainFile:"files/${tasks.named('jar').get().archiveFile.get().asFile.name}",
-            sourceFile:"files/${tasks.named('sourcesJar').get().archiveFile.get().asFile.name}",
-            examplesFile:"files/${tasks.named('examplesZip').get().archiveFile.get().asFile.name}",
-            featuredScreenshots:featuredScreenshots.collect { "screenshots/$it" },
+            mainFile:mainFile, sourceFile:sourceFile, examplesFile:examplesFile,
+            runtimeFiles:[
+                [path:mainFile, minecraft:['1.21.1'], java:21],
+                [path:portFile, minecraft:['26.1', '26.1.1', '26.1.2', '26.2', '26.3'], java:25]
+            ],
+            featuredScreenshots:[],
             summary:file('curseforge/summary.txt').text.trim(),
-            screenshotSource:'Native Minecraft captures on isolated WSL2 Xvfb, same observatory/camera/lighting, no UI or labels; new upload copies resized to 848x477 with 1280x720 originals included; banner panels cropped, resized and arranged; no shader pack.',
+            screenshotSource:'Existing native Minecraft gallery captures from the isolated Xvfb observatory.',
             files:assets.collect { asset ->
                 def entry = [path:file('curseforge').toPath().relativize(asset.toPath()).toString().replace('\\','/'), bytes:asset.length(),
                     sha256:MessageDigest.getInstance('SHA-256').digest(asset.bytes).encodeHex().toString()]
@@ -140,7 +155,7 @@ def prepare = tasks.register('prepareCurseForgeRelease', Copy) {
                 if (asset == banner) {entry.animated=true;entry.durationMs=8000;entry.loop=true}
                 entry
             }]
-        file('curseforge/release-manifest.json').text = JsonOutput.prettyPrint(JsonOutput.toJson(manifest))+'\n'
+        manifestFile.text = JsonOutput.prettyPrint(JsonOutput.toJson(manifest))+'\n'
     }
 }
 tasks.register('curseForgeReleaseZip', Zip) {
@@ -151,9 +166,8 @@ tasks.register('curseForgeReleaseZip', Zip) {
     destinationDirectory = layout.buildDirectory.dir('distributions')
     from('curseforge') { exclude 'files/**' }
     into('files') {
-        from tasks.named('jar')
-        from tasks.named('sourcesJar')
-        from tasks.named('examplesZip')
+        from releaseArchives
+        from portJar
     }
     from('LICENSE')
 }

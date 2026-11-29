@@ -34,13 +34,9 @@ class AppearanceDataTest {
         }
     }
 
-    @Test void stylePrecisionIsBoundedAcrossTheFullRange() {
-        assertEquals(0, AppearanceData.sharpnessCode(1));
-        for (int i = 0; i <= 1000; i++) {
-            float value = .25f + 3.75f * i / 1000;
-            int code = AppearanceData.sharpnessCode(value);
-            double decoded = code == 0 ? 1 : Math.pow(2, (code - 1) / 63.5 - 2);
-            assertTrue(Math.abs(decoded / value - 1) < .0056);
+    @Test void legacySharpnessRequestsUseTheSameMaterialBits() {
+        for (float value : new float[]{.25f, .5f, 1, 2, 4}) {
+            assertEquals(0, AppearanceData.sharpnessCode(value));
         }
     }
 }

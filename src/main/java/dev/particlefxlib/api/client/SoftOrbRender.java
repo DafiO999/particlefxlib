@@ -46,8 +46,6 @@ public final class SoftOrbRender {
         }
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL || mc.level==null || !SoftOrbParticle.ready())return;
         var shader=SoftOrbParticle.shader();var renderer=event.getLevelRenderer();
-        var sprite=SoftOrbParticle.sprites().get(0,1);
-        shader.getUniform("OrbSpriteBounds").set(sprite.getU0(),sprite.getV0(),sprite.getU1(),sprite.getV1());
         // Fabulous keeps translucent surfaces in separate color/depth layers.
         // Tint particles behind those surfaces just as the native compositor does.
         RenderTarget[] targets={renderer.getCloudsTarget(),renderer.getTranslucentTarget(),renderer.getItemEntityTarget(),renderer.getParticlesTarget(),renderer.getWeatherTarget()};

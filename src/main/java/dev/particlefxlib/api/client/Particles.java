@@ -1,5 +1,6 @@
 package dev.particlefxlib.api.client;
 
+import dev.particlefxlib.api.PixelParticle;
 import dev.particlefxlib.api.animation.MistCloud;
 import dev.particlefxlib.api.animation.OrbVector;
 import dev.particlefxlib.api.style.OrbStyle;
@@ -8,9 +9,11 @@ import dev.particlefxlib.api.style.TrailStyle;
 import dev.particlefxlib.api.style.LifetimeCurves;
 import dev.particlefxlib.api.style.FloatCurve;
 import dev.particlefxlib.api.style.ColorGradient;
+import dev.particlefxlib.internal.client.PixelSpriteParticle;
 import java.util.Objects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
+import net.minecraft.client.particle.Particle;
 import net.minecraft.world.phys.Vec3;
 
 /** Small client-thread API for single particles and bursts. Builders can be reused. */
@@ -25,6 +28,66 @@ public final class Particles {
     public static CloudBuilder cloud() {return new CloudBuilder();}
     /** Experimental continuous anime ribbons. Client-thread spawn; defaults and bounds in {@link MagicLines}. */
     public static MagicLines.Builder magicLines() {return MagicLines.builder();}
+
+    /** A reusable builder for a single animated pixel sprite, using the selected material's native motion. */
+    public static PixelBuilder pixel(PixelParticle kind) { return new PixelBuilder(kind); }
+
+    public static final class PixelBuilder {
+        private final PixelParticle kind;
+        private Vec3 velocity = Vec3.ZERO;
+        private int color = 0xFFFFFF;
+        private int life;
+        private float size;
+
+        private PixelBuilder(PixelParticle kind) {
+            this.kind = Objects.requireNonNull(kind, "kind");
+        }
+
+        /** Quad half-width, 0 to 1.5 blocks. Zero restores the preset size (0.09–0.13 blocks). */
+        public PixelBuilder size(float halfSize) {
+            if (!Float.isFinite(halfSize) || halfSize < 0 || halfSize > 1.5f) {
+                throw new IllegalArgumentException("Pixel particle half-size must be 0 to 1.5 blocks");
+            }
+            size = halfSize;
+            return this;
+        }
+
+        /** Lifetime, 0 to 1200 ticks. Zero restores the preset lifetime (24–46 ticks). */
+        public PixelBuilder life(int ticks) {
+            if (ticks < 0 || ticks > 1200) {
+                throw new IllegalArgumentException("Pixel particle lifetime must be 0 to 1200 ticks");
+            }
+            life = ticks;
+            return this;
+        }
+
+        /** Initial velocity in blocks per tick, added to the preset's motion. Defaults to zero. */
+        public PixelBuilder velocity(Vec3 velocity) {
+            this.velocity = finite(velocity);
+            return this;
+        }
+
+        /** Multiplicative RGB tint (0xRRGGBB). White preserves the sprite palette. */
+        public PixelBuilder color(int rgb) {
+            color = rgb;
+            return this;
+        }
+
+        /**
+         * Creates a particle on the client thread. Returns null outside 32 blocks, on Minimal,
+         * or if the client world or provider is unavailable. Minecraft applies its native queue limit.
+         */
+        public Particle spawn(Vec3 position) {
+            finite(position);
+            var mc = Minecraft.getInstance();
+            if (!canSpawn(mc, position)) return null;
+            var particle = mc.particleEngine.createParticle(kind.type(), position.x, position.y, position.z,
+                velocity.x, velocity.y, velocity.z);
+            if (!(particle instanceof PixelSpriteParticle sprite)) return null;
+            sprite.configure(size, life, color);
+            return sprite;
+        }
+    }
 
     /** Cloud volume and individual puff settings are separate, so larger clouds need not mean denser clouds. */
     public static final class CloudBuilder {
@@ -52,11 +115,11 @@ public final class Particles {
         public CloudBuilder color(int rgb) {puff.color(rgb);return this;}
         /** Per-puff opacity, 0 to 1. Overlapping puffs can make the cloud more opaque. */
         public CloudBuilder opacity(float opacity) {puff.opacity(opacity);return this;}
-        /** 0.25 to 4; 1 is original, smaller is softer, larger is sharper. */
+        /** Stores a legacy value from 0.25 to 4. Artwork uses its fixed edge profile. */
         public CloudBuilder sharpness(float sharpness) {puff.sharpness(sharpness);return this;}
-        /** 0.25 to 4; 1 is original, smaller is sharper, larger is softer. Same scale as the debug menu. */
+        /** Stores a legacy blur value from 0.25 to 4. */
         public CloudBuilder blur(float blur) {puff.blur(blur);return this;}
-        /** 0 to 4; 0 is smooth. Accepts named {@link dev.particlefxlib.api.style.Pixelization} values. */
+        /** Stores a legacy grid value from 0 to 4. The material uses its authored texels. */
         public CloudBuilder pixelization(float value) {puff.pixelization(value);return this;}
         /** Lifetime in ticks (1 to 1200; 20 ticks = one second). */
         public CloudBuilder life(int ticks) {puff.life(ticks);return this;}
@@ -132,11 +195,11 @@ public final class Particles {
         public Builder trail(TrailStyle trail) { style = style.withTrail(trail); return this; }
         /** Material opacity, 0 to 1, before the particle's lifetime fade. */
         public Builder opacity(float opacity) { style = style.withOpacity(opacity); return this; }
-        /** 0.25 to 4; 1 is original, smaller is softer, larger is sharper. Includes the wake. */
+        /** Stores a legacy value from 0.25 to 4. Artwork uses its fixed edge profile. Includes the wake. */
         public Builder sharpness(float sharpness) { style = style.withSharpness(sharpness); return this; }
-        /** 0.25 to 4; 1 is original, smaller is sharper, larger is softer. Replaces sharpness with 1/blur. */
+        /** Stores a legacy blur value from 0.25 to 4. */
         public Builder blur(float blur) {style=style.withBlur(blur);return this;}
-        /** 0 to 4; 0 is smooth. Accepts named {@link dev.particlefxlib.api.style.Pixelization} values. */
+        /** Stores a legacy grid value from 0 to 4. The material uses its authored texels. */
         public Builder pixelization(float value) {style=style.withPixelization(value);return this;}
         /** Configure growth and fading for individual mist puffs, clouds and mist bursts. */
         public Builder mistStyle(MistStyle profile) {mistStyle=Objects.requireNonNull(profile,"profile");return this;}
@@ -158,8 +221,7 @@ public final class Particles {
         private SoftOrbParticle spawn(Vec3 position, Vec3 velocity) {
             finite(position);
             var mc = Minecraft.getInstance();
-            if (mc.level == null || mc.player == null || mc.options.particles().get() == ParticleStatus.MINIMAL
-                    || mc.player.position().distanceToSqr(position) > 32 * 32) return null;
+            if (!canSpawn(mc, position)) return null;
             var orb = SoftOrbParticle.spawn(position, velocity, size, life, color);
             if (orb != null) orb.style(style).mistStyle(mistStyle).curves(curves).physics(gravity, friction, collision);
             return orb;
@@ -185,8 +247,7 @@ public final class Particles {
             finite(position);
             Objects.requireNonNull(cloud, "cloud");
             var mc = Minecraft.getInstance();
-            if (mc.level == null || mc.player == null || mc.options.particles().get() == ParticleStatus.MINIMAL
-                    || mc.player.position().distanceToSqr(position) > 32 * 32) return 0;
+            if (!canSpawn(mc, position)) return 0;
             double phase = seed==null ? mc.level.random.nextDouble() : new java.util.Random(seed).nextDouble();
             var samples = new dev.particlefxlib.internal.client.CloudSampler(cloud,motion,phase);
             int stride = scaleDensity && mc.options.particles().get() == ParticleStatus.DECREASED ? 2 : 1;
@@ -217,6 +278,11 @@ public final class Particles {
             }
             return emitted;
         }
+    }
+
+    private static boolean canSpawn(Minecraft mc, Vec3 position) {
+        return mc.level != null && mc.player != null && mc.options.particles().get() != ParticleStatus.MINIMAL
+            && mc.player.position().distanceToSqr(position) <= 32 * 32;
     }
 
     private static Vec3 finite(Vec3 vector) {

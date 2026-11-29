@@ -51,9 +51,6 @@ All settings are optional:
 | `stretch(x, y, z)` | Ellipsoid factors for volume and outward drift; zero flattens an axis | 1, 1, 1 / each 0–4 |
 | `color(rgb)` | Tint as `0xRRGGBB` | `0xFFF0DE` |
 | `opacity(value)` | Opacity multiplier | .5 / 0–1 |
-| `sharpness(value)` | Soft or crisp material profile | 1 / .25–4 |
-| `blur(value)` | Same scale as the menu: smaller is sharper, larger is softer; alternative to sharpness | 1 / .25–4 |
-| `pixelization(value)` | Material pixel size; named `Pixelization` presets or numeric strength | 0 (smooth) / 0–4 |
 | `life(ticks)` | Lifetime; 20 ticks = one second | 60 / 1–1200 |
 | `growth(start, end)` | Billow size multipliers; equal values keep size fixed, lower end values shrink | .65, 1.75 / each 0–3 |
 | `fade(in, out)` | Fade durations as fractions of lifetime; zero disables that fade | .12, .85 / each 0–1 |
@@ -68,9 +65,7 @@ All settings are optional:
 `rise`, `spread` and `velocity` set initial motion. Native gravity and friction
 then act on it. Use `gravity(0).friction(1)` for unaccelerated, constant drift.
 Stretch factors multiply the radius; puff growth multiplies `puffSize`.
-Blur and sharpness control the same setting; the last call wins. Pixelization is
-independent. For example, `.blur(1.5f).pixelization(Pixelization.MINECRAFT)` gives
-soft edges with a Minecraft-like material grid. See the [appearance guide](pixelization.md).
+Mist uses authored, stepped billows. See the [appearance guide](pixelization.md).
 
 Changing a builder affects only future spawns. Already-spawned particles retain
 their own immutable appearance profile. A seed repeats puff positions and drift;

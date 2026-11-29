@@ -2,29 +2,28 @@
 
 In a world, run `/particlefx`, choose **Experimental**, then press **Play**.
 **Reference Vortex** is selected initially. Each preview lasts eight seconds,
-with cyan ribbons, pale cores, soft halos, tapered tips and drifting sparks.
-**Blur** and **Pixel** affect only this preview. **Play All** tours all five
+with banded cyan ribbons, pale cores, translucent edges, tapered tips and drifting sparks.
+**Play All** tours all five
 presets once, with a short gap between them. **Stop** cancels the menu's preview
 or tour.
 
 | Debug option | Builder selection | Appearance |
 | --- | --- | --- |
-| Reference Vortex | `referenceVortex()` | Large hollow cyan loop feeding a broad, turbulent current with a bright rising tip and detached wisps |
+| Reference Vortex | `referenceVortex()` | Rising braid of luminous ribbons that widen in the middle, with two outer wisps |
 | Wavy magic lines | `pattern(MagicLinePattern.WAVY)` | Original curling ribbon current |
 | Flower Flow | `flowerFlow()` | Five rounded petals with moving highlights and a trailing current |
 | Spinning Rings | `spinningRings()` | Three inclined rings with rotating gaps and highlights |
-| Bloom & Current | `bloomCurrent()` | Reference-inspired flower, flowing current and counter-rotating rings together |
+| Bloom & Current | `bloomCurrent()` | Flower, flowing current and counter-rotating rings together |
 
-Reference Vortex uses a dedicated fluid material: moving white-cyan streaks,
-irregular translucent edges, a broad body and scattered sparks. Its material
+Reference Vortex uses moving white-cyan bands, broken highlights along the edges
+and scattered sparks around the broad current. Its material
 time is local, so `speed(0)` freezes the shader flow as well as the geometry.
-Its open curl, crossing currents and detached wisps follow hand-traced contours
-from the reference image. Stroke thickness varies along those contours;
-`width(...)` scales that thickness, independently of the current's length.
+The ribbons rotate around a shared axis, spread apart through the middle, and
+narrow toward the tip. `width(...)` scales their thickness independently of the
+current's length.
 The other new presets move highlights along the curves and use wider cyan halos.
 Ring gaps and tilted planes rotate so that the spin remains visible. Petals
-form closed contours with a continuous join. The original Wavy preset keeps
-its previous appearance; the default API call still selects it.
+form closed contours with a continuous join. The default API call selects Wavy.
 
 ## Client API
 
@@ -38,7 +37,7 @@ var magic = MagicLines.spawn(center); // Vec3 world-space center
 magic.close();
 ```
 
-The reference image's loop and rising current use this short call:
+Use `referenceVortex()` to spawn the rising braid.
 
 ```java
 var vortex = MagicLines.builder().referenceVortex().spawn(center);
@@ -60,7 +59,7 @@ import dev.particlefxlib.api.client.Particles;
 var ribbon = Particles.magicLines().bloomCurrent()
     .color(0x39DFFF).length(8).amplitude(1.25f)
     .width(.065f).strands(7).speed(1).life(160)
-    .blur(1).pixelization(0).seed(42);
+    .seed(42);
 var first = ribbon.spawn(center);
 var second = ribbon.color(0xC78AFF).spawn(otherCenter);
 // first keeps its cyan tint. Both expire automatically.
@@ -83,20 +82,15 @@ is safe to close. Builder edits do not modify earlier handles or definitions.
 | `speed` | 1 | 0..4 multiplier; 0 freezes the shape and disables sparks |
 | `life` | 160 | 10..1200 ticks, including fades; 20 ticks = one second |
 | `color` | `0x39DFFF` | `0x000000`..`0xFFFFFF`; pale cores retain their light tint |
-| `sharpness` / `blur` | 1 | .25..4; reciprocal scales, last setter wins |
-| `pixelization` | 0 | 0..4; 0 is smooth, same scale as the menu |
 | `seed` | 42 | Any long; deterministic strand variation |
 | `direction` | Across player's view | Any finite nonzero `Vec3`, normalized at spawn |
 
 The axis stays fixed in world space after spawning. A vertical axis is supported.
-Local appearance settings leave engine-wide settings unchanged. Like other
-library effects, engine-wide appearance multipliers can still affect rendering.
 
 ## Lifecycle and cost
 
-This option is experimental and opt-in; existing materials and previews keep
-their visuals. Ribbons use joined geometry in the existing depth-aware soft
-compositor, so blocks occlude them. Segments do not allocate native particles.
+Ribbons use joined geometry in the existing depth-aware compositor, so blocks
+occlude them. Segments do not allocate native particles.
 Only the sparse sparks use the existing shared particle budget.
 
 At most four ribbon effects can run at once. **Decreased** renders every other
@@ -128,5 +122,5 @@ exits. Inspect each distinct capture once. Use the wrapper's `close` after testi
 For a focused reference-image check, replace the scene with
 `-PparticleShowcaseScene=reference-vortex`. It captures
 `particle-reference-vortex-menu.png` and `particle-reference-vortex.png`, checks
-the fluid material, expiry, local Blur/Pixel, immutable snapshots, Decreased/Minimal,
+the banded material, expiry, immutable snapshots, Decreased/Minimal,
 range, frozen lifetime and scoped Stop, then logs `REFERENCE VORTEX QA PASS`.

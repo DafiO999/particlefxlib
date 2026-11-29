@@ -31,6 +31,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(modid = ParticleFXLib.ID, value = Dist.CLIENT)
 public final class LibraryClientQa {
     private static boolean booted, created, started;
+    private static boolean artShadersChecked;
     private static volatile boolean ready;
     private static int tick;
     private static SoftOrbParticle mistProbe;
@@ -38,6 +39,13 @@ public final class LibraryClientQa {
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if (!Boolean.getBoolean("particlefxlib.qa")) return;
         var mc = Minecraft.getInstance();
+        if (System.getProperty("particlefxlib.qa.scene", "").equals("art-shaders")) {
+            if (!artShadersChecked && mc.level!=null && SoftOrbParticle.ready()) {
+                ShaderOptimizationQa.run(mc);
+                artShadersChecked=true;
+            }
+            return;
+        }
         mc.options.pauseOnLostFocus = false;
         if (mc.screen instanceof AccessibilityOnboardingScreen screen) {
             screen.children().stream().filter(widget -> widget instanceof Button button
@@ -100,7 +108,10 @@ public final class LibraryClientQa {
             return;
         }
         if (System.getProperty("particlefxlib.qa.scene", "materials").equals("sharpness")) {
-            SharpnessClientQa.tick(frame, mc);
+            if (frame==30) {
+                ShaderOptimizationQa.run(mc);
+                mc.stop();
+            }
             return;
         }
         if (System.getProperty("particlefxlib.qa.scene", "materials").equals("commands")) {

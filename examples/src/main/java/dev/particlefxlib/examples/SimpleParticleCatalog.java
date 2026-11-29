@@ -5,7 +5,7 @@ import dev.particlefxlib.api.style.OrbStyle;
 import dev.particlefxlib.api.style.TrailStyle;
 import java.util.Objects;
 
-/** Nine small public-API examples. Compare combines three sharpness columns with three size/color rows. */
+/** Nine small public-API examples with three size and color samples each. */
 public final class SimpleParticleCatalog {
     public static final int ROWS=3;
     public static final double COLUMN_GAP=3.2,ROW_GAP=2.2;
@@ -13,15 +13,15 @@ public final class SimpleParticleCatalog {
     private static final int[] COLORS={0x75E9E3,0xC09AFF,0xFFD28A};
 
     public enum Variant {
-        FLOWING("flowing","Flowing Orb","The original flowing material, without a wake."),
-        GLOW("glow","Soft Glow","A simple soft glow, without motion or a wake."),
-        RING("ring","Hollow Ring","The hollow ring particle profile."),
-        SPARK("spark","Spark","The cross-shaped spark particle profile."),
-        MIST("mist","Mist Puff","One colored mist billow per cell, with fixed authored size."),
-        WISP("wisp","Wisp Trail","A gently moving glow with a short native wisp."),
-        RIBBON("ribbon","Ribbon Trail","The same motion with a broader native ribbon."),
-        DRIFT("drift","Drifting Mote","A gently drifting glow without a wake."),
-        PULSE("pulse","Pulsing Glow","A glow with a small, synchronized size pulse.");
+        FLOWING("flowing","Flowing Orb","A turquoise pearl with a broken current curling around it."),
+        GLOW("glow","Soft Glow","A warm lantern light with drifting flecks."),
+        RING("ring","Hollow Ring","A hollow band with a traveling inlaid highlight."),
+        SPARK("spark","Spark","A forked flash that breaks into flecks."),
+        MIST("mist","Mist Puff","Translucent billows roll over each other at a fixed size."),
+        WISP("wisp","Wisp Trail","A lit seed with a short, thin wake."),
+        RIBBON("ribbon","Ribbon Trail","A flowing pearl with a wide, colored wake."),
+        DRIFT("drift","Drifting Mote","A gently drifting seed that turns edge-on."),
+        PULSE("pulse","Pulsing Glow","A lantern glow with a synchronized size pulse.");
         public final String id,title,description;
         Variant(String id,String title,String description) {this.id=id;this.title=title;this.description=description;}
     }
@@ -38,9 +38,10 @@ public final class SimpleParticleCatalog {
             case RING -> OrbStyle.RING;
             case SPARK -> OrbStyle.SPARK.withTrail(TrailStyle.NONE);
             case MIST -> OrbStyle.MIST;
-            case WISP -> OrbStyle.GLOW.withTrail(TrailStyle.WISP);
-            case RIBBON -> OrbStyle.GLOW.withTrail(TrailStyle.RIBBON);
-            default -> OrbStyle.GLOW.withTrail(TrailStyle.NONE);
+            case WISP -> OrbStyle.MOTE;
+            case RIBBON -> OrbStyle.DEFAULT.withTrail(TrailStyle.RIBBON);
+            case DRIFT -> OrbStyle.MOTE.withTrail(TrailStyle.NONE);
+            case GLOW, PULSE -> OrbStyle.GLOW.withTrail(TrailStyle.NONE);
         };
         return base.withSharpness(mode.sharpness);
     }

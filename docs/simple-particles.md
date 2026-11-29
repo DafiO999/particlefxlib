@@ -1,4 +1,4 @@
-# Simple particle comparisons
+# Simple particles
 
 Open `/particlefx`, choose **Simple Particles**, choose a preset, and press **Play**.
 The debug menu key is unassigned by default; assign one in
@@ -10,19 +10,17 @@ Nine simple presets isolate the basic materials and small motion examples:
 
 | Preset | Example |
 | --- | --- |
-| Flowing Orb | Original flowing material without a wake |
-| Soft Glow | Stationary feathered glow |
-| Hollow Ring | Hollow ring material |
-| Spark | Cross-shaped spark material |
-| Mist Puff | A single colored billow with fixed authored size |
-| Wisp Trail | Gentle motion with a short native wisp |
-| Ribbon Trail | The same motion with a broader ribbon |
-| Drifting Mote | Gentle drifting motion without a wake |
-| Pulsing Glow | A small, synchronized size pulse |
+| Flowing Orb | A pearl core with a turning current and an orbiting fleck |
+| Soft Glow | A pale diamond with a translucent skirt |
+| Hollow Ring | A beveled hollow loop with dark joints and a traveling highlight |
+| Spark | A cross that alternates its longest axis, with diagonal flecks |
+| Mist Puff | Layered, slowly breathing billows at a fixed authored size |
+| Wisp Trail | A moving, faceted seed with a short, thin wake |
+| Ribbon Trail | A moving pearl with a broad, banded wake |
+| Drifting Mote | A drifting faceted seed with an orbiting chip |
+| Pulsing Glow | A diamond glow with a synchronized size pulse |
 
-Each preset shows three particles. **Blur** (0.25–4, default 1) and **Pixel**
-(0–4, default 0) apply to all three. Lower Blur is sharper; higher Blur is softer.
-Pixel 0 preserves smooth materials; 1 gives a 16-texel grid, and 4 is very coarse.
+Each preset shows three authored size and color samples.
 
 | Row | Size (half-width in blocks) | Color |
 | --- | ---: | --- |
@@ -30,35 +28,25 @@ Pixel 0 preserves smooth materials; 1 gives a 16-texel grid, and 4 is very coars
 | Middle | .40 | Violet `0xC09AFF` |
 | Bottom | .65 | Gold `0xFFD28A` |
 
-Slider changes preserve motion, timing, size, color and shader seeds. The pulse preset
-scales all authored sizes together; the mist preset disables automatic puff
-growth so its sizes stay directly comparable.
+The pulse preset scales all three samples together. The mist preset uses a fixed
+puff size so its samples stay comparable.
 
-**Play All** tours the nine presets using the same slider settings.
-Every preset plays for eight seconds, with a one-second gap in the tour.
-Reopening the menu remembers the category, selection and sliders. **Stop** removes only
-the menu's own preview. There are no labels over the particles.
+**Play All** tours the nine presets. Each plays for eight seconds, with a
+one-second gap in the tour. Reopening the menu remembers the category and
+selection. **Stop** removes the menu's own preview.
 
-Menu previews need just three native particles. The reusable comparison API
-needs nine, with equal-motion Soft / Original / Sharp columns, left to right.
-Decreased retains one particle per cell to keep the examples complete.
-Minimal suppresses playback. The existing range, native particle cap, two-handle
-limit and shared animation budget still apply. No new textures or render passes
-are needed, and no particles are continuously emitted.
+Menu and API previews use three native particles. Decreased keeps all three
+samples and Minimal suppresses playback. The two-handle limit and shared
+native particle budget also apply.
 
 ## Reuse from a mod
 
 Call the bundled examples from client-only code on Minecraft's client thread:
 
 ```java
-var grid = ShowcasePlayer.compareSimple(SimpleParticleCatalog.Variant.FLOWING, center);
-var column = ShowcasePlayer.playSimple(SimpleParticleCatalog.Variant.MIST,
-    ShowcaseCatalog.Mode.SHARP, center);
-grid.close();
-column.close();
+var preview = ShowcasePlayer.playSimple(SimpleParticleCatalog.Variant.FLOWING, center);
+preview.close();
 var tour = ShowcasePlayer.simpleTour(center);
-var custom = ShowcasePlayer.playSimple(SimpleParticleCatalog.Variant.MIST,
-    ShowcaseAppearance.DEFAULT.withBlur(.75f).withPixelization(1.5f), center);
 ```
 
 `SimpleParticleCatalog` contains deterministic, server-safe sample data and
@@ -72,6 +60,77 @@ Through the parent's isolated wrapper, launch with
 `-PparticleShowcase=true -PparticleShowcaseScene=simple`. At `SIMPLE PARTICLE QA READY`,
 open `/particlefx` through virtual input, then use the logged coordinates to click
 **Simple Particles** and **Play**. The fixture captures both menu categories and
-all nine grids, then checks all single modes, tour transitions, owned Stop,
+all nine presets, then checks legacy entry points, tour transitions, owned Stop,
 particle settings, range and shared handle budgets. It logs
 `SIMPLE PARTICLE QA PASS` and exits.
+
+## Animated pixel sprites
+
+Open `/particlefx` and choose **Sprites**. **Play** previews one preset, and
+**Play All** shows the four side by side. Each preview sends three short waves.
+Decreased shows one particle per preset in each wave. Minimal suppresses the
+preview. The authored pixel frames have their own silhouettes and palettes.
+
+| Preset | Particle ID | Motion | Default half-width | Default lifetime |
+| --- | --- | --- | ---: | ---: |
+| Cinder | `particlefxlib:cinder` | Curls upward and cools from gold to red | 0.09 blocks | 34 ticks |
+| Frost Flake | `particlefxlib:frost_flake` | Sways and tumbles down, lit by the world | 0.13 blocks | 42 ticks |
+| Glowspore | `particlefxlib:glowspore` | Floats upward and pulses through green and gold | 0.10 blocks | 46 ticks |
+| Rune Shard | `particlefxlib:rune_shard` | Hops, spins and breaks into violet flecks | 0.12 blocks | 24 ticks |
+
+Each particle renders one quad from four 16×16 frames in Minecraft's particle
+atlas. The flecks are part of the frames. All four presets share a 256-particle
+native limit and use Minecraft's existing translucent particle renderer.
+
+Try a native command in a world with commands enabled:
+
+```mcfunction
+/particle particlefxlib:cinder ~ ~1 ~ 0.25 0.15 0.25 0.025 12
+```
+
+On the client thread, use the preset as-is or reuse a configured builder:
+
+```java
+import dev.particlefxlib.api.PixelParticle;
+import dev.particlefxlib.api.client.Particles;
+import net.minecraft.world.phys.Vec3;
+
+var shard = Particles.pixel(PixelParticle.RUNE_SHARD)
+    .size(.14f).life(30).velocity(new Vec3(.02, .04, 0));
+var particle = shard.spawn(center);
+```
+
+The builder accepts a half-width up to 1.5 blocks, a lifetime up to 1200 ticks,
+an initial velocity in blocks per tick and an optional `0xRRGGBB` tint. Zero size
+or lifetime restores that preset's default. `spawn` returns a native particle
+handle, or null on Minimal, outside 32 blocks or when the world or provider is
+unavailable. Server code can pass `PixelParticle.RUNE_SHARD.type()` to vanilla
+`ServerLevel.sendParticles` after registration.
+
+## Sprite attacks
+
+Choose **Sprites → Attack Demos** in `/particlefx`. The four attacks are visual
+examples that can play in open space. Select one and press **Play**, or press
+**Play All** to tour the four. **Stop** clears the menu's active example.
+
+| Demo | Sprite | Movement |
+| --- | --- | --- |
+| Cinder Fan | Cinder | Three warm arcs converge in an ember burst |
+| Frost Volley | Frost Flake | Three staggered lanes break into falling crystals |
+| Spore Bloom | Glowspore | A low bolt blooms into an expanding spiral |
+| Rune Break | Rune Shard | A descending slash shatters and ricochets |
+
+Call the bundled example on Minecraft's client thread. Both coordinates are
+world positions in blocks. Each attack lasts 42 ticks.
+
+```java
+import dev.particlefxlib.examples.SpriteAttacks;
+
+var attack = SpriteAttacks.play(SpriteAttacks.Attack.RUNE_BREAK, origin, impact);
+// Close this handle to cancel its remaining particles early.
+attack.close();
+```
+
+`SpriteAttacks.tour(origin, impact)` plays the four in order. Decreased lowers
+emission density, Minimal suppresses playback, and each handle owns its own
+particles. Spells, hit detection and damage can be implemented by the calling mod.

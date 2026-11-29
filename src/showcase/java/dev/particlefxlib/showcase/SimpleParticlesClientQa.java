@@ -40,7 +40,7 @@ final class SimpleParticlesClientQa {
                 if(find(menu,VARIANTS[0].title)!=null) {
                     if(simpleAt<0)simpleAt=frame;
                     if(!simpleCaptured && frame>=simpleAt+8) {
-                        require(menu.children().stream().filter(Button.class::isInstance).count()==15,"Simple menu layout incomplete");
+                        require(menu.children().stream().filter(Button.class::isInstance).count()==16,"Simple menu layout incomplete");
                         for(var variant:VARIANTS)button(menu,variant.title);
                         capture(mc,"particle-simple-menu.png");
                         logPoint(mc,button(menu,text("play")),"SIMPLE MENU QA CAPTURE: click Play");simpleCaptured=true;
@@ -48,7 +48,7 @@ final class SimpleParticlesClientQa {
                 } else {
                     if(animationsAt<0)animationsAt=frame;
                     if(!animationsCaptured && frame>=animationsAt+8) {
-                        require(menu.children().stream().filter(Button.class::isInstance).count()==18,"Animation menu layout incomplete");
+                        require(menu.children().stream().filter(Button.class::isInstance).count()==19,"Animation menu layout incomplete");
                         for(var variant:ShowcaseCatalog.Variant.values())button(menu,variant.title);
                         capture(mc,"particle-debug-menu.png");
                         logPoint(mc,button(menu,text("simple")),"SIMPLE MENU QA NAV: click Simple Particles");animationsCaptured=true;
@@ -67,19 +67,14 @@ final class SimpleParticlesClientQa {
             if(local==3 || local==8 || local==13)require(particles(mc).size()==3,"Single mode must preserve the three size/color rows");
             if(local==15)start(mc,variant,null,false);
             if(local==50) {
-                var p=particles(mc);require(p.size()==9,"Simple comparison must have nine particles");
+                var particles=particles(mc);
+                require(particles.size()==3,"Expected one preview with three authored samples");
                 for(int row=0;row<3;row++) {
-                    var middle=p.get(3+row);var m=middle.getBoundingBox().getCenter();
-                    for(int column=0;column<3;column++) {
-                        var orb=p.get(column*3+row);var point=orb.getBoundingBox().getCenter();
-                        require(Math.abs(point.x-m.x-(column-1)*SimpleParticleCatalog.COLUMN_GAP)<1e-5
-                            && Math.abs(point.y-m.y)<1e-6 && Math.abs(point.z-m.z)<1e-5,"Comparison motion differs across columns");
-                        require(orb.qaColor()==SimpleParticleCatalog.color(row) && orb.getQuadSize(0)==middle.getQuadSize(0),
-                            "Comparison changed a row's color or size");
-                    }
+                    require(particles.get(row).qaColor()==SimpleParticleCatalog.color(row),
+                        "Preview changed an authored sample tint");
                 }
                 capture(mc,"particle-simple-"+variant.id+".png");
-                LogUtils.getLogger().info("SIMPLE PARTICLE CAPTURE {}: 9 cells, matching column motion/color/size, three size/color rows",variant.id);
+                LogUtils.getLogger().info("SIMPLE PARTICLE CAPTURE {}: three size/color samples",variant.id);
             }
             if(local==65)stop(mc);
             if(local==70)require(particles(mc).isEmpty(),"Menu Stop retained simple particles");
@@ -88,17 +83,17 @@ final class SimpleParticlesClientQa {
         int tail=frame-END;
         if(tail==0) {unrelated=Particles.orb().life(500).spawn(center.add(0,5,0));start(mc,VARIANTS[0],null,true);}
         if(tail==165)require(particles(mc).size()==1,"Simple tour must leave a clean gap");
-        if(tail==185)require(particles(mc).size()==10,"Simple tour did not advance with its comparison view");
+        if(tail==185)require(particles(mc).size()==4,"Simple tour did not advance to the next preset");
         if(tail==190) {
             stop(mc);require(unrelated.isAlive() && particles(mc).size()==1,"Stop touched unrelated particles");unrelated.remove();
             start(mc,VARIANTS[0],Mode.SHARP,true);
         }
         if(tail==195) {
-            require(particles(mc).size()==3,"Play All lost its selected sharp view");stop(mc);
+            require(particles(mc).size()==3,"Play All lost its authored preview");stop(mc);
             mc.options.particles().set(ParticleStatus.DECREASED);start(mc,Variant.MIST,null,false);
         }
         if(tail==200) {
-            require(particles(mc).size()==9,"Decreased must retain one particle in every comparison cell");stop(mc);
+            require(particles(mc).size()==3,"Decreased must retain all three samples");stop(mc);
             mc.options.particles().set(ParticleStatus.MINIMAL);mc.setScreen(new ShowcaseDebugMenu());
             press((ShowcaseDebugMenu)mc.screen,text("play"));
             require(mc.screen instanceof ShowcaseDebugMenu && !ShowcaseDebug.isPlaying(),"Minimal admitted simple particles");
@@ -111,11 +106,11 @@ final class SimpleParticlesClientQa {
             require(extra.isPlaying(),"Simple and animation handles must share the bounded budget");
             require(!ShowcasePlayer.compareSimple(Variant.MIST,center).isPlaying(),"Third handle exceeded the active limit");
         }
-        if(tail==215) {require(particles(mc).size()==57,"Mixed simple/animation density mismatch");stop(mc);}
+        if(tail==215) {require(particles(mc).size()==51,"Mixed simple/animation density mismatch");stop(mc);}
         if(tail==219) {require(extra.isPlaying() && particles(mc).size()==48,"Menu Stop touched the independent animation handle");extra.close();}
         if(tail==225) {
             require(particles(mc).isEmpty() && ParticleAppearance.sharpness()==1,"Simple showcase leaked state");
-            LogUtils.getLogger().info("SIMPLE PARTICLE QA PASS: real menu/category/Play, 9 presets, 81 comparison cells, all single modes, Play All gap/transition/view, owned Stop, Decreased/Minimal/range and shared handle budgets");
+            LogUtils.getLogger().info("SIMPLE PARTICLE QA PASS: real menu/category/Play, 9 presets, three samples per preset, legacy entry points, Play All gap/transition/view, owned Stop, Decreased/Minimal/range and shared handle budgets");
             mc.stop();
         }
     }

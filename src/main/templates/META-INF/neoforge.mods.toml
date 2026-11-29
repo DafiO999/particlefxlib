@@ -9,7 +9,7 @@ displayName="ParticleFXLib"
 authors="BuildWithoutReason"
 logoFile="particlefxlib.png"
 description='''
-ParticleFXLib gives mod developers soft glowing particles, flowing trails, and timed physical animations through a reusable API. Build colorful effects with configurable styles, deterministic motion, and depth-aware rendering that fits naturally into Minecraft.
+ParticleFXLib gives mod developers animated Minecraft-style particles, flowing trails, and timed effects through a reusable API. Try the built-in sprite attack demos or build your own visuals with deterministic motion and depth-aware rendering.
 '''
 
 [[dependencies.particlefxlib]]

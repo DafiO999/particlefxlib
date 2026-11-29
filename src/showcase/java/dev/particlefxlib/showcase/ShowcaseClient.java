@@ -2,14 +2,20 @@ package dev.particlefxlib.showcase;
 
 import com.mojang.logging.LogUtils;
 import dev.particlefxlib.ParticleFXLib;
+import dev.particlefxlib.api.PixelParticle;
 import dev.particlefxlib.api.client.OrbAnimationEngine;
+import dev.particlefxlib.api.client.Particles;
 import dev.particlefxlib.api.client.SoftOrbParticle;
 import dev.particlefxlib.api.client.SoftSpellPaths;
 import dev.particlefxlib.examples.AuroraHelix;
 import dev.particlefxlib.examples.ShowcaseEffects;
 import dev.particlefxlib.examples.StellarBloom;
 import dev.particlefxlib.examples.SharpnessBloom;
+import dev.particlefxlib.examples.ShowcaseDebug;
+import dev.particlefxlib.examples.ShowcaseDebugMenu;
+import dev.particlefxlib.examples.SpriteAttacks;
 import dev.particlefxlib.api.style.ParticleAppearance;
+import dev.particlefxlib.internal.client.PixelSpriteParticle;
 import java.util.List;
 import net.minecraft.client.*;
 import net.minecraft.client.gui.components.Button;
@@ -41,15 +47,18 @@ public final class ShowcaseClient {
     private static int tick,captures;
     private static AuroraHelix aurora;
     private static SharpnessBloom sharpnessBloom;
+    private static net.minecraft.client.particle.Particle independentSprite;
+    private static SpriteAttacks attackProbe;
     private static final List<String> SCENES=switch(System.getProperty("particlefxlib.showcase.scene","all")) {
         case "all" -> List.of("celestial","aurora","bloom");
         case "celestial" -> List.of("celestial");case "aurora" -> List.of("aurora");case "bloom" -> List.of("bloom");
         case "sharpness" -> List.of("sharpness");
         case "banner" -> List.of("banner");
         case "simple" -> List.of("simple");
+        case "sprites" -> List.of("sprites");
+        case "sprite-attacks" -> List.of("sprite-attacks");
         case "release" -> List.of("release");
-        case "pixelization" -> List.of("pixelization");
-        case "release-pixelization" -> List.of("release-pixelization");
+        case "particle-art", "pixelization", "release-pixelization" -> List.of("particle-art");
         case "appearance-menu" -> List.of("appearance-menu");
         case "magic-lines", "magic-lines-refine", "reference-vortex" -> List.of("magic-lines");
         case "emitters" -> List.of("emitters");
@@ -116,7 +125,7 @@ public final class ShowcaseClient {
             AppearanceMenuQa.tick(tick++-100,mc,CENTER);
             return;
         }
-        if(SCENES.equals(List.of("pixelization")) || SCENES.equals(List.of("release-pixelization"))) {
+        if(SCENES.equals(List.of("particle-art"))) {
             PixelizationExperiment.tick(tick++-100,mc,CENTER);
             return;
         }
@@ -126,6 +135,14 @@ public final class ShowcaseClient {
         }
         if(SCENES.equals(List.of("simple"))) {
             SimpleParticlesClientQa.tick(tick++-100,mc,CENTER);
+            return;
+        }
+        if(SCENES.equals(List.of("sprites"))) {
+            sprites(tick++-100,mc);
+            return;
+        }
+        if(SCENES.equals(List.of("sprite-attacks"))) {
+            spriteAttacks(tick++-100,mc);
             return;
         }
         if(BANNER) {
@@ -167,6 +184,87 @@ public final class ShowcaseClient {
             require(OrbAnimationEngine.qaStats()[0]==0,"Timed example did not expire: "+scene);
             require(aurora==null || aurora.liveParticles()==0,"Aurora did not expire");
         }
+    }
+
+    private static void sprites(int frame,Minecraft mc) {
+        if(frame==0) {
+            mc.setScreen(new ShowcaseDebugMenu());
+            pressPreviewButton(mc,"sprites");
+            pressPreviewButton(mc,"all");
+            require(mc.screen==null && ShowcaseDebug.isPlaying(),"Sprite preview did not start");
+        }
+        if(frame==10) {
+            require(liveSprites(mc)==12,"Expected three sprites per preset");
+            Screenshot.grab(mc.gameDirectory,"particle-pixel-sprites.png",mc.getMainRenderTarget(),message ->
+                LogUtils.getLogger().info("PIXEL SPRITES QA screenshot: {}",message.getString()));
+        }
+        if(frame==18) {
+            independentSprite=Particles.pixel(PixelParticle.CINDER).life(12).spawn(CENTER);
+            require(independentSprite!=null && independentSprite.getLifetime()==12,"Pixel API did not apply lifetime");
+            mc.setScreen(new ShowcaseDebugMenu());
+            pressPreviewButton(mc,"stop");
+            mc.screen.onClose();
+        }
+        if(frame==22)require(!ShowcaseDebug.isPlaying() && independentSprite.isAlive() && liveSprites(mc)==1,
+            "Stop did not isolate preview particles");
+        if(frame==36) {
+            require(!independentSprite.isAlive() && liveSprites(mc)==0,"Pixel sprite did not expire");
+            LogUtils.getLogger().info("PIXEL SPRITES QA PASS: all four presets, native particle count, scoped Stop and lifetime");
+            mc.stop();
+        }
+    }
+
+    private static void spriteAttacks(int frame, Minecraft mc) {
+        var origin=CENTER.add(-2.725,0,5);
+        var impact=CENTER.add(2.725,-.12,5);
+        if(frame==0) {
+            mc.setScreen(new ShowcaseDebugMenu());
+            pressPreviewButton(mc,"sprites");
+            pressPreviewButton(mc,"attack.cinder_fan");
+            pressPreviewButton(mc,"play");
+            require(mc.screen==null && ShowcaseDebug.isPlaying(),"Attack demo did not start from the menu");
+        }
+        if(frame==8)require(liveSprites(mc)>0,"Menu attack did not spawn native sprites");
+        if(frame==10) {
+            attackProbe=SpriteAttacks.play(SpriteAttacks.Attack.FROST_VOLLEY,origin,impact);
+            require(attackProbe.isPlaying(),"Independent frost volley rejected");
+            mc.setScreen(new ShowcaseDebugMenu());
+            pressPreviewButton(mc,"stop");
+            mc.screen.onClose();
+        }
+        if(frame==17) {
+            require(!ShowcaseDebug.isPlaying() && attackProbe.isPlaying() && liveSprites(mc)>0,
+                "Menu Stop removed the independent attack");
+            attackProbe.close();
+            mc.options.particles().set(ParticleStatus.DECREASED);
+        }
+        if(frame==22)attackProbe=SpriteAttacks.tour(origin,impact);
+        if(frame>=30 && frame<=156 && (frame-30)%42==0) {
+            var attack=SpriteAttacks.Attack.values()[(frame-30)/42];
+            require(attackProbe.isPlaying() && attackProbe.attack()==attack && liveSprites(mc)>0,
+                "Attack tour skipped "+attack);
+        }
+        if(frame==195) {
+            require(!attackProbe.isPlaying() && liveSprites(mc)==0,"Attack tour leaked sprites");
+            mc.options.particles().set(ParticleStatus.MINIMAL);
+            require(!SpriteAttacks.play(SpriteAttacks.Attack.RUNE_BREAK,origin,impact).isPlaying(),"Minimal admitted an attack");
+            mc.options.particles().set(ParticleStatus.ALL);
+            LogUtils.getLogger().info("SPRITE ATTACKS QA PASS: menu playback and scoped Stop, all four tour moves, density and expiry");
+            mc.stop();
+        }
+    }
+
+    private static void pressPreviewButton(Minecraft mc,String key) {
+        String label=Component.translatable("particlefxlib.debug."+key).getString();
+        var button=mc.screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+            .filter(b -> b.active && b.getMessage().getString().equals(label)).findFirst().orElseThrow();
+        button.onPress();
+    }
+
+    private static int liveSprites(Minecraft mc) {
+        int[] live={0};
+        mc.particleEngine.iterateParticles(p -> {if(p instanceof PixelSpriteParticle && p.isAlive())live[0]++;});
+        return live[0];
     }
 
     private static void sharpness(int frame,Minecraft mc) {

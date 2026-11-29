@@ -1,8 +1,8 @@
 package dev.particlefxlib.api.style;
 
 /**
- * Client-thread appearance controls. Engine-wide setters affect other mods using this library;
- * prefer local builder/style options or opt-in owner scopes for attributed multiplayer effects.
+ * Client-thread owner attribution and compatibility values for older consumers.
+ * ParticleFXLib's authored artwork uses a fixed pixel grid and edge profile.
  */
 public final class ParticleAppearance {
     public static final float MIN_SHARPNESS=.25f, MAX_SHARPNESS=4;

@@ -2,13 +2,16 @@ package dev.particlefxlib.api.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.particlefxlib.api.animation.OrbTrail;
+import dev.particlefxlib.api.style.OrbStyle;
+import dev.particlefxlib.api.style.Pixelization;
 import dev.particlefxlib.internal.render.AppearanceData;
 import java.util.List;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.phys.Vec3;
 
-/** Joined, fading paths: the orb sprite for spells and Gaussian cross-sections for motion wakes. */
+/** Fading motion wakes and paths in the shared particle pass. */
 public final class SoftSpellPaths {
+    private static final int WIDE_BANDS = 1024;
+    private static final int STAMP = 1032;
     private static int trailDraws;
     public static int qaTrailDraws() { return trailDraws; }
 
@@ -32,14 +35,28 @@ public final class SoftSpellPaths {
     }
     public static boolean trail(VertexConsumer vertices, Vec3 eye, OrbTrail history, float partial,
                          float width, int color, float opacity, float ticks, float taper, float sharpness,float pixelization) {
+        return trail(vertices, eye, history, partial, width, color, opacity, ticks, taper,
+            AppearanceData.pack(0, WIDE_BANDS, AppearanceData.sharpnessCode(sharpness)),
+            AppearanceData.pixelizationOffset(pixelization), false);
+    }
+
+    static boolean materialTrail(VertexConsumer vertices, Vec3 eye, OrbTrail history, float partial,
+                                 float width, int color, float opacity, float ticks, float taper,
+                                 OrbStyle.Shape shape, int seed) {
+        return trail(vertices, eye, history, partial, width, color, opacity, ticks, taper,
+            AppearanceData.pack(seed, STAMP + shape.code(), 0), 0, true);
+    }
+
+    private static boolean trail(VertexConsumer vertices, Vec3 eye, OrbTrail history, float partial,
+                                 float width, int color, float opacity, float ticks, float taper,
+                                 int metadata, float pixelOffset, boolean stamped) {
         if (opacity<=.001f || width<=0 || ticks<=0 || history.size()<3 || !history.hasMotion() || SoftOrbParticle.sprites()==null) return false;
-        int metadata=AppearanceData.pack(0,1024,AppearanceData.sharpnessCode(sharpness));
-        float pixelOffset=AppearanceData.pixelizationOffset(pixelization);
         final int count=16;
         double span=Math.min(ticks,history.size()-2+partial);
         // Primitive staging keeps this call reentrant without allocating a graph
         // of point, tangent, edge and corner vectors for every rendered wake.
         var points=new double[count*3];
+        var distances=stamped ? new float[count] : null;
         double length=0;
         for (int i=0;i<count;i++) {
             var point=history.sample(partial,span*(1-i/(double)(count-1)));
@@ -47,10 +64,17 @@ public final class SoftSpellPaths {
             if(i>0) {
                 double x=points[at]-points[at-3],y=points[at+1]-points[at-2],z=points[at+2]-points[at-1];
                 length+=Math.sqrt(x*x+y*y+z*z);
+                if (stamped) distances[i]=(float)length;
             }
         }
         if(length<.015) return false;
+        if (stamped) {
+            // Sprite silhouettes cover less of each quad than the continuous bands.
+            width *= 1.2f;
+            opacity = Math.min(1, opacity * 1.65f);
+        }
         opacity*=Math.min(1,length/Math.max(.04,width*2));
+        float tilesPerBlock=stamped ? tilesPerBlock(length,width) : 0;
         var edges=new double[count*3];var alphas=new float[count];
         for(int i=0;i<count;i++) {
             double t=i/(double)(count-1);
@@ -63,13 +87,19 @@ public final class SoftSpellPaths {
             int a=i*3,b=a+3;
             double ax=points[a]-eye.x,ay=points[a+1]-eye.y,az=points[a+2]-eye.z;
             double bx=points[b]-eye.x,by=points[b+1]-eye.y,bz=points[b+2]-eye.z;
-            trailVertex(vertices,ax-edges[a],ay-edges[a+1],az-edges[a+2],pixelOffset,color,alphas[i],metadata);
-            trailVertex(vertices,ax+edges[a],ay+edges[a+1],az+edges[a+2],pixelOffset+1,color,alphas[i],metadata);
-            trailVertex(vertices,bx+edges[b],by+edges[b+1],bz+edges[b+2],pixelOffset+1,color,alphas[i+1],metadata);
-            trailVertex(vertices,bx-edges[b],by-edges[b+1],bz-edges[b+2],pixelOffset,color,alphas[i+1],metadata);
+            float av=stamped ? (distances[i]-(float)length)*tilesPerBlock : 0;
+            float bv=stamped ? (distances[i+1]-(float)length)*tilesPerBlock : 0;
+            trailVertex(vertices,ax-edges[a],ay-edges[a+1],az-edges[a+2],pixelOffset,av,color,alphas[i],metadata);
+            trailVertex(vertices,ax+edges[a],ay+edges[a+1],az+edges[a+2],pixelOffset+1,av,color,alphas[i],metadata);
+            trailVertex(vertices,bx+edges[b],by+edges[b+1],bz+edges[b+2],pixelOffset+1,bv,color,alphas[i+1],metadata);
+            trailVertex(vertices,bx-edges[b],by-edges[b+1],bz-edges[b+2],pixelOffset,bv,color,alphas[i+1],metadata);
         }
         trailDraws++;
         return true;
+    }
+
+    private static float tilesPerBlock(double length,float halfWidth) {
+        return (float)(Math.clamp(length / Math.max(.08,halfWidth * 4),1,32) / length);
     }
 
     private static void normalize(double[] result,int at,double x,double y,double z) {
@@ -98,18 +128,21 @@ public final class SoftSpellPaths {
 
     public static void path(VertexConsumer vertices, Vec3 eye, List<Vec3> points, float width,
                      int color, float opacity, boolean closed, float sharpness) {
-        path(vertices,eye,points,width,color,opacity,closed,sharpness,0);
+        path(vertices,eye,points,width,color,opacity,closed,sharpness,Pixelization.MINECRAFT);
     }
     public static void path(VertexConsumer vertices, Vec3 eye, List<Vec3> points, float width,
                      int color, float opacity, boolean closed, float sharpness,float pixelization) {
-        int metadata=AppearanceData.pack(LightTexture.FULL_BRIGHT&65535,LightTexture.FULL_BRIGHT>>>16,
-            AppearanceData.sharpnessCode(sharpness));
-        float pixelOffset=AppearanceData.pixelizationOffset(pixelization);
-        var sprites = SoftOrbParticle.sprites();
-        if (sprites == null || points.size() < 2 || opacity <= 0) return;
-        var sprite = sprites.get(0, 1);
-        float middleV = (sprite.getV0() + sprite.getV1()) * .5f;
+        AppearanceData.pixelizationOffset(pixelization);
+        if (SoftOrbParticle.sprites() == null || points.size() < 2 || opacity <= 0) return;
+        AppearanceData.sharpnessCode(sharpness);
+        int metadata=AppearanceData.pack(0,STAMP + OrbStyle.Shape.MOTE.code(),0);
         int count = points.size();
+        var distances = new double[count];
+        for (int i = 1; i < count; i++) distances[i] = distances[i-1] + points.get(i-1).distanceTo(points.get(i));
+        double length = distances[count-1] + (closed ? points.getLast().distanceTo(points.getFirst()) : 0);
+        if (length < .001) return;
+        double tiles = tilesPerBlock(length,width) * length;
+        if (closed) tiles = Math.round(tiles);
         var edges = new Vec3[count];
         for (int i = 0; i < count; i++) {
             Vec3 before = points.get(closed ? Math.floorMod(i - 1, count) : Math.max(0, i - 1));
@@ -117,17 +150,17 @@ public final class SoftSpellPaths {
             Vec3 tangent = after.subtract(before).normalize();
             edges[i] = edge(tangent,eye.subtract(points.get(i))).scale(width);
         }
-        // Sample the same feathered cross-section along the whole path. Joined vertices
-        // avoid the hard corners and bright overlap seams of separate lightning strips.
+        // Joined vertices carry distance through bends so each sprite keeps its proportions.
         for (int i = 0; i < (closed ? count : count - 1); i++) {
             int next = (i + 1) % count;
             Vec3 a = points.get(i).subtract(eye), b = points.get(next).subtract(eye);
             float alphaA = opacity * (closed ? 1 : Math.min(1, Math.min(i, count - 1 - i) / 2f));
             float alphaB = opacity * (closed ? 1 : Math.min(1, Math.min(next, count - 1 - next) / 2f));
-            vertex(vertices, a.subtract(edges[i]), pixelOffset+sprite.getU0(), middleV, color, alphaA, metadata);
-            vertex(vertices, a.add(edges[i]), pixelOffset+sprite.getU1(), middleV, color, alphaA, metadata);
-            vertex(vertices, b.add(edges[next]), pixelOffset+sprite.getU1(), middleV, color, alphaB, metadata);
-            vertex(vertices, b.subtract(edges[next]), pixelOffset+sprite.getU0(), middleV, color, alphaB, metadata);
+            float av=(float)(distances[i]*tiles/length), bv=(float)((next==0 ? length : distances[next])*tiles/length);
+            vertex(vertices, a.subtract(edges[i]), 0, av, color, alphaA, metadata);
+            vertex(vertices, a.add(edges[i]), 1, av, color, alphaA, metadata);
+            vertex(vertices, b.add(edges[next]), 1, bv, color, alphaB, metadata);
+            vertex(vertices, b.subtract(edges[next]), 0, bv, color, alphaB, metadata);
         }
     }
 
@@ -160,7 +193,7 @@ public final class SoftSpellPaths {
         int count=points.size();var distances=new double[count];
         for(int i=1;i<count;i++)distances[i]=distances[i-1]+points.get(i-1).distanceTo(points.get(i));
         double length=distances[count-1];if(length<.001)return;
-        int metadata=AppearanceData.pack(0,1024,AppearanceData.sharpnessCode(sharpness));
+        int metadata=AppearanceData.pack(0,WIDE_BANDS,AppearanceData.sharpnessCode(sharpness));
         float pixelOffset=AppearanceData.pixelizationOffset(0);
         var sides=new Vec3[count];var alphas=new float[count];var previous=new Vec3(1,0,0);
         for(int i=0;i<count;i++) {
@@ -190,7 +223,7 @@ public final class SoftSpellPaths {
         }
     }
     private static void surfaceVertex(VertexConsumer vertices,Vec3 point,float u,int color,float opacity,int metadata) {
-        trailVertex(vertices,point.x,point.y,point.z,u,color,opacity,metadata);
+        trailVertex(vertices,point.x,point.y,point.z,u,0,color,opacity,metadata);
     }
 
     private static void vertex(VertexConsumer vertices, Vec3 point, float u, float v, int color, float alpha, int metadata) {
@@ -199,8 +232,8 @@ public final class SoftSpellPaths {
                 (color & 255) / 255f, alpha).setLight(metadata);
     }
 
-    private static void trailVertex(VertexConsumer vertices,double x,double y,double z,float u,int color,float alpha,int metadata) {
-        vertices.addVertex((float)x,(float)y,(float)z).setUv(u,0)
+    private static void trailVertex(VertexConsumer vertices,double x,double y,double z,float u,float v,int color,float alpha,int metadata) {
+        vertices.addVertex((float)x,(float)y,(float)z).setUv(u,v)
             .setColor((color>>16&255)/255f,(color>>8&255)/255f,(color&255)/255f,alpha)
             .setLight(metadata);
     }

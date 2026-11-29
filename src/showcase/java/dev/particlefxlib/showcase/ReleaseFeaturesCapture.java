@@ -53,7 +53,7 @@ final class ReleaseFeaturesCapture {
         }
         if(local==76) {
             require(mc.screen==null && mc.options.hideGui,"Release photos must contain effects only");
-            int expected=scene==0 ? 50 : scene==1 ? 144 : 65;
+            int expected=scene==0 ? 50 : scene==1 ? 48 : 65;
             require(SoftOrbParticle.ready() && count(mc)==expected,"Missing native release particles");
             Screenshot.grab(mc.gameDirectory,FILES[scene],mc.getMainRenderTarget(),message -> {});
             LogUtils.getLogger().info("PARTICLE RELEASE FEATURE CAPTURE: {}, {} native particles",FILES[scene],expected);

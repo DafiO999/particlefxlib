@@ -8,9 +8,9 @@ public enum MagicLinePattern {
     FLOWER_FLOW("flower_flow"),
     /** Three inclined rings with rotating gaps, light pulses and orbiting sparks. */
     SPINNING_RINGS("spinning_rings"),
-    /** Reference-inspired flower, trailing current and counter-rotating rings together. */
+    /** Flower, trailing current and counter-rotating rings together. */
     BLOOM_CURRENT("bloom_current"),
-    /** A broad, fluid cyan vortex matching the reference's left loop and rising magical current. */
+    /** A rising braid of luminous ribbons with two outer wisps. */
     REFERENCE_VORTEX("reference_vortex");
 
     private final String key;

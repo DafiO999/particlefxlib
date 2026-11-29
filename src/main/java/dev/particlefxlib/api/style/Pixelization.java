@@ -1,8 +1,8 @@
 package dev.particlefxlib.api.style;
 
 /**
- * Readable values for pixelization(float) and withPixelization(float).
- * Intermediate strengths from 0 to 4 are also supported. Safe on either logical side.
+ * Legacy grid-size values retained for source and binary compatibility.
+ * Authored particle materials use their fixed 16-texel grid.
  */
 public final class Pixelization {
     /** Original smooth rendering; no material grid. */
